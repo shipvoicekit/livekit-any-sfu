@@ -1,14 +1,20 @@
 import logging
 
 from dotenv import load_dotenv
-from livekit.agents import Agent, AgentSession
+from livekit.agents import (
+    Agent,
+    AgentServer,
+    AgentSession,
+    JobContext,
+    JobProcess,
+)
 from livekit.plugins import openai, silero
 
-from livekit_any_sfu import cloudflare
+from livekit_any_sfu.transports import cloudflare
 
 logger = logging.getLogger("agent")
 
-load_dotenv()  # CF_APP_ID, CF_APP_SECRET, OPENAI_API_KEY (and PUBLIC_URL, optional)
+load_dotenv()
 
 
 class Assistant(Agent):
@@ -21,16 +27,16 @@ class Assistant(Agent):
         )
 
 
-def prewarm(proc: cloudflare.JobProcess) -> None:
-    # load the VAD model once per process, not once per call
+def prewarm(proc: JobProcess):
     proc.userdata["vad"] = silero.VAD.load()
 
 
-server = cloudflare.AgentServer(setup_fnc=prewarm)
+server = AgentServer()
+server.setup_fnc = prewarm
 
 
-@server.rtc_session()
-async def my_agent(ctx: cloudflare.JobContext):
+@server.rtc_session(agent_name="my-agent")
+async def my_agent(ctx: JobContext):
     session = AgentSession(
         stt=openai.STT(model="gpt-4o-mini-transcribe"),
         llm=openai.LLM(model="gpt-4.1-mini"),
@@ -38,8 +44,9 @@ async def my_agent(ctx: cloudflare.JobContext):
         vad=ctx.proc.userdata["vad"],
     )
 
-    # in place of session.start(agent=..., room=ctx.room): the caller is on Cloudflare
-    await ctx.start(session, agent=Assistant())
+    await session.start(agent=Assistant(), room=ctx.room)
+
+    await ctx.connect()
 
     await session.generate_reply(instructions="Greet the user and offer your help.")
 

@@ -12,7 +12,7 @@ from livekit import rtc
 from livekit.agents import Agent, AgentSession
 
 from livekit_any_sfu import run_agent
-from livekit_any_sfu.cloudflare import WIRE_FORMAT, CloudflareAdapters, packet
+from livekit_any_sfu.transports.cloudflare import WIRE_FORMAT, CloudflareAdapters, packet
 
 
 class FakeSFU:

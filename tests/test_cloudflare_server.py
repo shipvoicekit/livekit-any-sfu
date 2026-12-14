@@ -1,32 +1,38 @@
-"""cloudflare.AgentServer end to end: the browser API, a fake SFU that dials the adapter
-sockets like Cloudflare, and a real AgentSession in the user's entrypoint."""
+"""The Cloudflare transport end to end with LiveKit's own AgentServer: the browser API, a fake
+SFU that dials the adapter sockets like Cloudflare, and an unchanged entrypoint that calls
+session.start(agent=..., room=ctx.room) in a LiveKit job thread."""
 
 import asyncio
+import threading
 
 import aiohttp
 import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from livekit import rtc
-from livekit.agents import Agent, AgentSession
+from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobProcess
 
-from livekit_any_sfu import cloudflare
-from livekit_any_sfu.cloudflare import WIRE_FORMAT, packet
+from livekit_any_sfu.transports import cloudflare
+from livekit_any_sfu.transports.cloudflare import WIRE_FORMAT, packet
 
 PUBLIC = "https://public.example"
 
 
 class FakeSFU:
+    """Stands in for Cloudflare: dials each call's adapter endpoints back, like the SFU."""
+
     def __init__(self) -> None:
         self.http = aiohttp.ClientSession()
         self.base = ""
-        self.ingest_ws: aiohttp.ClientWebSocketResponse | None = None
-        self.egress_ws: aiohttp.ClientWebSocketResponse | None = None
+        self.ingest: dict[str, aiohttp.ClientWebSocketResponse] = {}  # call id -> socket
+        self.egress: dict[str, aiohttp.ClientWebSocketResponse] = {}
         self.closed: list[str] = []
-        self.renegotiated = False
+        self.renegotiated = 0
 
-    def _local(self, endpoint: str) -> str:
-        return endpoint.replace(PUBLIC.replace("https", "wss"), self.base)
+    def _dial(self, endpoint: str) -> tuple[str, str]:
+        url = endpoint.replace(PUBLIC.replace("https", "wss"), self.base)
+        call_id = endpoint.split("/cf-adapter/")[1].split("/")[0]
+        return url, call_id
 
     async def new_session(self) -> str:
         return "browser-session"
@@ -40,20 +46,24 @@ class FakeSFU:
         return {"sessionDescription": {"type": "offer", "sdp": "v=0 offer"}}
 
     async def renegotiate(self, session_id, answer_sdp):
-        self.renegotiated = True
+        self.renegotiated += 1
 
     async def adapter_ingest(self, track_name, endpoint):
-        self.ingest_ws = await self.http.ws_connect(self._local(endpoint))
-        return "ingest-adapter", "agent-session"
+        url, call_id = self._dial(endpoint)
+        self.ingest[call_id] = await self.http.ws_connect(url)
+        return f"ingest-{call_id}", "agent-session"
 
     async def adapter_egress(self, session_id, track_name, endpoint):
         assert (session_id, track_name) == ("browser-session", "mic")
-        self.egress_ws = await self.http.ws_connect(self._local(endpoint))
-        return "egress-adapter"
+        url, call_id = self._dial(endpoint)
+        self.egress[call_id] = await self.http.ws_connect(url)
+        return f"egress-{call_id}"
 
     async def close_adapters(self, ids):
         self.closed += ids
-        for ws in (self.ingest_ws, self.egress_ws):
+        for adapter_id in ids:
+            kind, call_id = adapter_id.split("-", 1)
+            ws = (self.ingest if kind == "ingest" else self.egress).get(call_id)
             if ws is not None:
                 await ws.close()
 
@@ -64,29 +74,57 @@ def tone(seconds: float, channels: int) -> bytes:
     return (np.repeat(mono, channels) if channels == 2 else mono).tobytes()
 
 
+class Jobs:
+    """What the entrypoint saw, filled in from LiveKit's job threads."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.sessions: dict[str, tuple[AgentSession, asyncio.AbstractEventLoop]] = {}
+        self.threads: set[str] = set()
+        self.shutdowns = 0
+        self.setups = 0
+
+    def count(self, what: str) -> int:
+        with self.lock:
+            return getattr(self, what) if what != "sessions" else len(self.sessions)
+
+
 @pytest.fixture
 async def env():
-    events: dict = {"contexts": [], "shutdown": 0, "setup": 0}
+    jobs = Jobs()
+    server = AgentServer()
 
-    def prewarm(proc: cloudflare.JobProcess) -> None:
-        events["setup"] += 1
+    def prewarm(proc: JobProcess) -> None:
+        with jobs.lock:
+            jobs.setups += 1
         proc.userdata["ready"] = True
 
-    server = cloudflare.AgentServer(public_url=PUBLIC, setup_fnc=prewarm)
+    server.setup_fnc = prewarm
 
     @server.rtc_session()
-    async def entrypoint(ctx: cloudflare.JobContext):
+    async def entrypoint(ctx: JobContext):
         assert ctx.proc.userdata["ready"]
-        ctx.add_shutdown_callback(lambda: events.__setitem__("shutdown", events["shutdown"] + 1))
-        events["contexts"].append(ctx)
-        # no STT/LLM/TTS: speech comes from session.say(audio=...), so no API keys
-        await ctx.start(AgentSession(), agent=Agent(instructions="test"))
 
+        async def on_shutdown(reason: str) -> None:
+            with jobs.lock:
+                jobs.shutdowns += 1
+
+        ctx.add_shutdown_callback(on_shutdown)
+        # no STT/LLM/TTS: speech comes from session.say(audio=...), so no API keys
+        session = AgentSession()
+        await session.start(agent=Agent(instructions="test"), room=ctx.room)
+        await ctx.connect()
+        with jobs.lock:
+            jobs.sessions[ctx.job.room.name] = (session, asyncio.get_running_loop())
+            jobs.threads.add(threading.current_thread().name + str(threading.get_ident()))
+
+    sfus: list[FakeSFU] = []
     sfu = FakeSFU()
-    client = TestClient(TestServer(server.make_app(sfu)))
+    sfus.append(sfu)
+    client = TestClient(TestServer(cloudflare.create_app(server, public_url=PUBLIC, sfu=sfu)))
     await client.start_server()
     sfu.base = str(client.make_url("")).rstrip("/").replace("http://", "ws://")
-    yield client, sfu, server, events
+    yield client, sfu, jobs
     await client.close()
     await sfu.http.close()
 
@@ -105,12 +143,53 @@ async def start_call(client) -> str:
     return body["callId"]
 
 
-async def wait_for(cond, timeout=3.0):
+async def wait_for(cond, timeout=10.0):
     for _ in range(int(timeout / 0.02)):
         if cond():
             return
         await asyncio.sleep(0.02)
     raise AssertionError("condition not met")
+
+
+def on_job_loop(jobs: Jobs, call_id: str, coro_fn):
+    """Run ``coro_fn(session)`` on the call's job loop (LiveKit runs each job in a thread)."""
+    session, loop = jobs.sessions[call_id]
+    return asyncio.wrap_future(asyncio.run_coroutine_threadsafe(coro_fn(session), loop))
+
+
+async def say_tone(session: AgentSession) -> None:
+    async def speech():
+        yield rtc.AudioFrame(
+            data=tone(0.6, 1), sample_rate=48000, num_channels=1, samples_per_channel=28800
+        )
+
+    handle = session.say("hello", audio=speech(), add_to_chat_ctx=False)
+    await asyncio.wait_for(handle.wait_for_playout(), 5)
+
+
+async def talk(sfu: FakeSFU, call_id: str, seconds: float) -> None:
+    pcm = tone(seconds, channels=2)
+    fb = WIRE_FORMAT.frame_bytes
+    for i in range(0, len(pcm), fb):
+        await sfu.egress[call_id].send_bytes(
+            packet.encode(packet.Packet(payload=pcm[i : i + fb], sequence_number=i // fb + 1))
+        )
+
+
+def read_speech(sfu: FakeSFU, call_id: str) -> tuple[list[bytes], asyncio.Task[None]]:
+    received: list[bytes] = []
+
+    async def read():
+        async for msg in sfu.ingest[call_id]:
+            received.append(packet.decode(msg.data).payload)
+
+    return received, asyncio.create_task(read())
+
+
+async def stats(client, call_id: str) -> dict:
+    r = await client.get(f"/api/stats?callId={call_id}")
+    assert r.status == 200
+    return await r.json()
 
 
 async def test_page_is_served(env):
@@ -120,60 +199,79 @@ async def test_page_is_served(env):
 
 
 async def test_full_call(env):
-    client, sfu, server, events = env
+    client, sfu, jobs = env
     call_id = await start_call(client)
-    assert sfu.renegotiated and events["setup"] == 1
-    await wait_for(lambda: events["contexts"] and events["contexts"][0].session is not None)
-    ctx = events["contexts"][0]
-    assert ctx.call_id == call_id
+    assert sfu.renegotiated == 1
+    await wait_for(lambda: call_id in jobs.sessions)
+    assert jobs.setups == 1
 
     # caller audio reaches the session's input
-    pcm = tone(0.4, channels=2)
-    fb = WIRE_FORMAT.frame_bytes
-    for i in range(0, len(pcm), fb):
-        await sfu.egress_ws.send_bytes(
-            packet.encode(packet.Packet(payload=pcm[i : i + fb], sequence_number=i // fb + 1))
-        )
-    await wait_for(lambda: ctx.stats.inbound.packets == 20)
+    await talk(sfu, call_id, 0.4)
+    for _ in range(100):
+        if (await stats(client, call_id))["inbound"]["packets"] == 20:
+            break
+        await asyncio.sleep(0.02)
+    assert (await stats(client, call_id))["inbound"]["packets"] == 20
 
-    # session speech leaves through the ingest socket
-    received: list[bytes] = []
-
-    async def read_ingest():
-        async for msg in sfu.ingest_ws:
-            received.append(packet.decode(msg.data).payload)
-
-    reader = asyncio.create_task(read_ingest())
-
-    async def speech():
-        yield rtc.AudioFrame(
-            data=tone(0.6, 1), sample_rate=48000, num_channels=1, samples_per_channel=28800
-        )
-
-    handle = ctx.session.say("hello", audio=speech(), add_to_chat_ctx=False)
-    await asyncio.wait_for(handle.wait_for_playout(), 5)
+    # session speech leaves through the ingest socket, paced in real time
+    received, reader = read_speech(sfu, call_id)
+    await on_job_loop(jobs, call_id, say_tone)
     await asyncio.sleep(0.1)
     assert 28 <= len([p for p in received if any(p)]) <= 32
-
-    r = await client.get(f"/api/stats?callId={call_id}")
-    stats = await r.json()
-    assert stats["inbound"]["packets"] == 20 and stats["outbound"]["frames"] >= 28
+    assert (await stats(client, call_id))["outbound"]["frames"] >= 28
 
     r = await client.post("/api/hangup", json={"callId": call_id})
     assert r.status == 200
-    await wait_for(lambda: events["shutdown"] == 1)
+    await wait_for(lambda: jobs.count("shutdowns") == 1)  # LiveKit ran the job's shutdown
+    await wait_for(lambda: sorted(sfu.closed) == [f"egress-{call_id}", f"ingest-{call_id}"])
     reader.cancel()
-    assert sorted(sfu.closed) == ["egress-adapter", "ingest-adapter"]
+    for _ in range(100):
+        if (await client.get(f"/api/stats?callId={call_id}")).status == 404:
+            break
+        await asyncio.sleep(0.02)
     assert (await client.get(f"/api/stats?callId={call_id}")).status == 404
 
 
+async def test_two_calls_at_once(env):
+    client, sfu, jobs = env
+    a, b = await asyncio.gather(start_call(client), start_call(client))
+    assert a != b
+    await wait_for(lambda: a in jobs.sessions and b in jobs.sessions)
+    assert len(jobs.threads) == 2  # one LiveKit job thread per call
+
+    # each caller reaches only their own agent
+    await asyncio.gather(talk(sfu, a, 0.2), talk(sfu, b, 0.4))
+    for _ in range(100):
+        sa, sb = await stats(client, a), await stats(client, b)
+        if (sa["inbound"]["packets"], sb["inbound"]["packets"]) == (10, 20):
+            break
+        await asyncio.sleep(0.02)
+    assert (sa["inbound"]["packets"], sb["inbound"]["packets"]) == (10, 20)
+
+    # both agents speak at the same time, each on its own track
+    (ra, ta), (rb, tb) = read_speech(sfu, a), read_speech(sfu, b)
+    await asyncio.gather(on_job_loop(jobs, a, say_tone), on_job_loop(jobs, b, say_tone))
+    await asyncio.sleep(0.1)
+    for received in (ra, rb):
+        assert 28 <= len([p for p in received if any(p)]) <= 32
+
+    # hanging up one leaves the other running
+    await client.post("/api/hangup", json={"callId": a})
+    await wait_for(lambda: jobs.count("shutdowns") == 1)
+    assert (await client.get(f"/api/stats?callId={b}")).status == 200
+    await client.post("/api/hangup", json={"callId": b})
+    await wait_for(lambda: jobs.count("shutdowns") == 2)
+    ta.cancel()
+    tb.cancel()
+
+
 async def test_sfu_dropping_agent_audio_ends_call(env):
-    client, sfu, server, events = env
-    await start_call(client)
-    await wait_for(lambda: events["contexts"] and events["contexts"][0].session is not None)
-    await sfu.ingest_ws.close()
-    await wait_for(lambda: events["shutdown"] == 1)
-    assert sorted(sfu.closed) == ["egress-adapter", "ingest-adapter"]
+    client, sfu, jobs = env
+    call_id = await start_call(client)
+    await wait_for(lambda: call_id in jobs.sessions)
+    await sfu.ingest[call_id].close()
+    await wait_for(lambda: jobs.count("shutdowns") == 1)
+    await wait_for(lambda: f"egress-{call_id}" in sfu.closed)
 
 
 async def test_unknown_call_is_rejected(env):

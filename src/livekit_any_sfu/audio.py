@@ -75,6 +75,13 @@ def upmix(pcm: bytes, channels: int) -> bytes:
     return np.repeat(np.frombuffer(pcm, dtype="<i2"), channels).astype("<i2").tobytes()
 
 
+def _running_loop() -> asyncio.AbstractEventLoop | None:
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+
+
 class PcmAudioInput(io.AudioInput):
     """Caller audio: PCM pushed by a connector, downmixed and resampled for the agent."""
 
@@ -100,11 +107,21 @@ class PcmAudioInput(io.AudioInput):
         self._attached = True
         self._closed = False
         self._accepting = False
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def start(self) -> None:
         """Accept audio from now on. Earlier audio is dropped, so it can't pile up before the
-        session reads it."""
+        session reads it. Call it on the session's event loop: ``push_pcm`` and ``close`` may
+        then be called from any thread."""
+        self._loop = asyncio.get_running_loop()
         self._accepting = True
+
+    def _put(self, item: rtc.AudioFrame | object) -> None:
+        loop = self._loop
+        if loop is None or _running_loop() is loop:
+            self._queue.put_nowait(item)
+        elif not loop.is_closed():
+            loop.call_soon_threadsafe(self._queue.put_nowait, item)
 
     def push_pcm(self, pcm: bytes, seq: int = 0) -> None:
         """One chunk of caller audio. ``seq`` (if the SFU numbers packets) feeds loss stats."""
@@ -120,7 +137,7 @@ class PcmAudioInput(io.AudioInput):
         )
         frames = self._resampler.push(frame) if self._resampler else [frame]
         for out in frames:
-            self._queue.put_nowait(out)
+            self._put(out)
 
     def on_attached(self) -> None:
         self._attached = True
@@ -133,7 +150,7 @@ class PcmAudioInput(io.AudioInput):
     def close(self) -> None:
         if not self._closed:
             self._closed = True
-            self._queue.put_nowait(_SENTINEL)
+            self._put(_SENTINEL)
 
     async def __anext__(self) -> rtc.AudioFrame:
         item = await self._queue.get()
@@ -188,13 +205,25 @@ class PcmAudioOutput(io.AudioOutput):
         self._interrupted = asyncio.Event()
         self._drained = asyncio.Event()
         self._pacer_task: asyncio.Task[None] | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         self.disconnected = False
 
     def start(self) -> None:
+        """Start sending. Call it on the session's event loop."""
         if self._pacer_task is None:
+            self._loop = asyncio.get_running_loop()
             self._pacer_task = asyncio.create_task(self._pace())
 
     async def aclose(self) -> None:
+        tasks = [t for t in (self._pacer_task, self._flush_task) if t and not t.done()]
+        if not tasks:
+            return
+        loop = self._loop
+        if loop is not None and _running_loop() is not loop:
+            if not loop.is_closed():
+                with contextlib.suppress(RuntimeError):
+                    await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(self.aclose(), loop))
+            return
         for task in (self._pacer_task, self._flush_task):
             if task:
                 task.cancel()

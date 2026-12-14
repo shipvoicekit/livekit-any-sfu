@@ -27,8 +27,8 @@ import secrets
 import aiohttp
 from aiohttp import web
 
-from ..audio import PcmAudioInput, PcmAudioOutput, PcmFormat
-from ..stats import CallStats
+from ...audio import PcmAudioInput, PcmAudioOutput, PcmFormat
+from ...stats import CallStats
 from . import packet
 from .api import CloudflareError, RealtimeSFU
 
@@ -53,6 +53,8 @@ class CloudflareTransport:
         self._ingest_ready = asyncio.Event()
         self._seq = 0
         self._watch: asyncio.Task[None] | None = None
+        # the loop that owns the sockets; the agent may run on another (a job thread)
+        self._loop = asyncio.get_running_loop()
         self.audio_input = PcmAudioInput(
             WIRE_FORMAT, stats=self.stats.inbound, label="CloudflareSFU"
         )
@@ -66,6 +68,10 @@ class CloudflareTransport:
         )
 
     async def _send(self, pcm: bytes) -> None:
+        if asyncio.get_running_loop() is not self._loop:
+            fut = asyncio.run_coroutine_threadsafe(self._send(pcm), self._loop)
+            await asyncio.wrap_future(fut)
+            return
         await self._ingest_ready.wait()
         ws = self._ingest_ws
         if ws is None or ws.closed:
@@ -79,6 +85,13 @@ class CloudflareTransport:
             raise ConnectionError(str(e)) from e
 
     def _lost(self) -> None:
+        try:
+            same_loop = asyncio.get_running_loop() is self._loop
+        except RuntimeError:
+            same_loop = False
+        if not same_loop:
+            self._loop.call_soon_threadsafe(self._lost)
+            return
         if not self.closed.is_set():
             logger.warning("call %s: SFU audio socket closed, ending call", self.id)
             self.closed.set()

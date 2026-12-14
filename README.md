@@ -2,33 +2,25 @@
 
 Run [LiveKit Agents](https://github.com/livekit/agents) on SFUs other than LiveKit's.
 
-Your agent code stays the same: `Agent`, `AgentSession`, STT, LLM, TTS, VAD, turn detection,
-tools. Only the line that starts the session changes, and you don't run a LiveKit server.
+Take a LiveKit agent, such as the
+[agent starter](https://github.com/livekit-examples/agent-starter-python/blob/main/src/agent.py),
+and change one line:
 
-```python
-from livekit.agents import Agent, AgentSession
-from livekit.plugins import openai, silero
-
-from livekit_any_sfu import cloudflare
-
-server = cloudflare.AgentServer()  # CF_APP_ID, CF_APP_SECRET from the environment
-
-
-@server.rtc_session()
-async def my_agent(ctx: cloudflare.JobContext):
-    session = AgentSession(
-        stt=openai.STT(), llm=openai.LLM(), tts=openai.TTS(), vad=silero.VAD.load()
-    )
-    await ctx.start(session, agent=Agent(instructions="You are a helpful voice assistant."))
-    await session.generate_reply(instructions="Greet the user.")
-
-
-if __name__ == "__main__":
-    cloudflare.run_app(server)
+```diff
++from livekit_any_sfu.transports import cloudflare
+ ...
+ if __name__ == "__main__":
+-    cli.run_app(server)
++    cloudflare.run_app(server)
 ```
+
+Everything else stays LiveKit's own: `AgentServer`, `@server.rtc_session`,
+`server.setup_fnc`, `JobContext`, `AgentSession`, `session.start(agent=..., room=ctx.room)`,
+`ctx.connect()`, tools, plugins and turn detection. You don't run a LiveKit server.
 
 `python agent.py` serves a test page. Open it, press **Start call**, and talk. Your
 browser's mic goes to Cloudflare Realtime SFU, and the agent answers on its own SFU track.
+See [`examples/cloudflare/agent.py`](examples/cloudflare/agent.py).
 
 Status: early. One SFU so far.
 
@@ -57,24 +49,26 @@ uv add "livekit-any-sfu @ git+https://github.com/shipvoicekit/livekit-any-sfu"
    the server then opens a quick tunnel and prints its URL.
 3. `python agent.py`, then open the printed URL.
 
-Compared with the LiveKit starter (`livekit.agents.AgentServer`):
-
-| LiveKit | livekit-any-sfu |
-| --- | --- |
-| `server = AgentServer()` | `server = cloudflare.AgentServer()` |
-| `@server.rtc_session()` | `@server.rtc_session()` |
-| `await session.start(agent=..., room=ctx.room)` | `await ctx.start(session, agent=...)` |
-| `server.setup_fnc = prewarm`, `proc.userdata` | `cloudflare.AgentServer(setup_fnc=prewarm)`, `ctx.proc.userdata` |
-| `cli.run_app(server)` | `cloudflare.run_app(server)` |
-
-`AgentSession.start()` takes a LiveKit room or nothing. `ctx.start` points the session's
-audio input and output at the call, then calls `session.start(agent, **kwargs)` for you.
-
 Settings come from the environment, and keyword arguments override them:
-`AgentServer(app_id=, app_secret=, public_url=, host=, port=, playground=, tunnel=, setup_fnc=)`.
+`cloudflare.run_app(server, app_id=, app_secret=, public_url=, host=, port=, tunnel=, playground=)`.
+`cloudflare.create_app(server, ...)` returns the same server as an aiohttp app, to mount
+in your own.
 
-`JobContext` also has `ctx.call_id`, `ctx.stats`, `ctx.add_shutdown_callback(fn)` and
-`await ctx.shutdown()`.
+### How a call runs your entrypoint
+
+LiveKit's `AgentServer` normally waits for a LiveKit server to dispatch a job. `run_app`
+starts it the way LiveKit's console mode does, without registering anywhere, and runs your
+entrypoint as a job once per call (one job thread per call, so calls run side by side).
+`ctx.job.room.name` is the call id.
+
+Inside that job, `session.start(agent=..., room=ctx.room)` is wrapped: the session gets
+the call's audio in place of the room's, and starts with everything else you passed.
+Anywhere else, `session.start` is LiveKit's own. Because this relies on LiveKit internals,
+the package pins `livekit-agents==1.9.2`, and `tests/test_livekit_internals.py` fails if
+they change.
+
+Room-only options are ignored on a call: `room_options` (such as noise cancellation),
+data and text streams, RPC, participant attributes and SIP.
 
 ### Your own frontend
 
@@ -114,7 +108,7 @@ Each example is a small uv project in `examples/`.
 
 ## Metrics
 
-`ctx.stats` (or `GET /api/stats`, and the server log when a call ends) gives, per call:
+`GET /api/stats?callId=` (and the server log when a call ends) gives, per call:
 
 - `turns`: LiveKit's own per-turn timings (`e2e_latency`, `end_of_turn_delay`,
   `transcription_delay`, `llm_node_ttft`, `tts_node_ttfb`) with p50 and p95
@@ -129,7 +123,7 @@ If you already run a web server, use the lower-level pieces directly:
 
 ```python
 from livekit_any_sfu import run_agent
-from livekit_any_sfu.cloudflare import CloudflareAdapters, RealtimeSFU
+from livekit_any_sfu.transports.cloudflare import CloudflareAdapters, RealtimeSFU
 
 sfu = RealtimeSFU(app_id, app_secret, aiohttp_session)
 adapters = CloudflareAdapters(sfu, public_url="https://bot.example.com")
@@ -142,23 +136,50 @@ await sfu.pull_tracks(caller_session_id, [transport.agent_track])  # caller hear
 await run_agent(session, agent, transport, greeting="Greet the caller.")
 ```
 
-### Writing a connector for another SFU
+## Layout
 
-A transport has five parts (see `livekit_any_sfu.Transport`):
+```
+livekit_any_sfu/
+  audio.py      PcmAudioInput / PcmAudioOutput: AgentSession audio from and to raw PCM
+  session.py    the Transport protocol; attach / run_agent for your own server
+  runner.py     CallRunner: runs a LiveKit AgentServer entrypoint once per call
+  serve.py      serve(): logging, --help, public URL / quick tunnel, aiohttp
+  stats.py      per-call stats
+  transports/
+    cloudflare/ connector (api, packet, transport) and run_app / create_app (server.py)
+```
 
-- `audio_input`: a `PcmAudioInput`. Call `push_pcm(pcm, seq)` with caller audio as it arrives.
-- `audio_output`: a `PcmAudioOutput(send, fmt)`. It calls `send(frame)` with paced PCM frames.
-- `stats`: a `CallStats`.
-- `closed`: an `asyncio.Event`, set when the SFU side goes away.
-- `aclose()`: closes the transport.
+## Adding a transport
 
-`PcmFormat(sample_rate, channels, frame_ms)` describes the format your SFU uses. The core
-handles resampling and channel mixing to and from the agent. `start_session`,
-`wait_for_end` and `run_agent` connect the transport to an `AgentSession`.
+A transport is a subpackage of `livekit_any_sfu/transports/` with two parts.
+
+1. **A connector** that turns one call into a `Transport` (see `livekit_any_sfu.Transport`):
+   - `audio_input`: a `PcmAudioInput`. Call `push_pcm(pcm, seq)` with caller audio as it
+     arrives, from any thread.
+   - `audio_output`: a `PcmAudioOutput(send, fmt)`. It calls `send(frame)` with paced PCM
+     frames from the agent's job thread, so `send` must hop to your sockets' event loop
+     (see `CloudflareTransport._send`).
+   - `stats`: a `CallStats`.
+   - `closed`: an `asyncio.Event`, set when the SFU side goes away.
+   - `aclose()`: closes the transport.
+
+   `PcmFormat(sample_rate, channels, frame_ms)` describes your SFU's PCM. The core
+   resamples and mixes to and from the agent.
+
+2. **A thin `run_app(server)`** that builds the transport's web app and hands it to
+   `livekit_any_sfu.serve.serve`. When a call is ready, call
+   `CallRunner(server).spawn_call(call_id, transport)`. The runner runs the user's
+   entrypoint, gives the session the call's audio, and ends the job when the call closes
+   (or closes the call when the job ends). `transports/cloudflare/server.py` is a complete
+   example.
+
+Add an example under `examples/<transport>/` and tests with a fake SFU, like
+`tests/test_cloudflare_server.py`.
 
 ## What you give up vs a LiveKit server
 
-- Worker dispatch: calls run in this process. There is no LiveKit job routing or load balancing.
+- Worker dispatch: calls run as jobs in this process. There is no LiveKit job routing or
+  load balancing across machines.
 - Room features: data channels, participant attributes, RPC and text streams.
 - `livekit-sip`: telephony needs its own path.
 
