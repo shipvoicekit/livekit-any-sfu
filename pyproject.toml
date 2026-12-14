@@ -26,10 +26,6 @@ dev = [
     "pytest-asyncio==1.5.0",
     "ruff==0.17.7",
 ]
-examples = [
-    "livekit-plugins-openai>=1.9,<2",
-    "livekit-plugins-silero>=1.9,<2",
-]
 
 [build-system]
 requires = ["hatchling==1.33.0"]
@@ -38,8 +34,8 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/livekit_any_sfu"]
 
-[tool.uv]
-default-groups = ["dev", "examples"]
+[tool.uv.workspace]
+members = ["examples/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

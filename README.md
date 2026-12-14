@@ -54,22 +54,17 @@ barge-in cuts speech within about 60 ms. Between utterances the output sends sil
 Cloudflare closes an ingest socket that goes quiet. If either socket closes anyway, the
 call ends instead of leaving a caller who can no longer hear the agent.
 
-### Example: browser call
+## Examples
 
-`examples/cloudflare_web` is a complete page + server: the browser publishes its mic to
-Cloudflare, the agent answers on a new track, and the page shows live latency and audio
-stats.
+Each example is its own small uv project in `examples/`, using this package from the repo.
+
+| Example | What it shows |
+| --- | --- |
+| [`examples/cloudflare`](examples/cloudflare) | browser call on Cloudflare Realtime SFU, with live latency and audio stats |
 
 ```sh
-uv sync
-cloudflared tunnel --url http://localhost:8080   # note the https://....trycloudflare.com URL
-cp .env.example .env                              # CF_APP_ID, CF_APP_SECRET, OPENAI_API_KEY,
-                                                  # PUBLIC_URL = that tunnel URL
-set -a; source .env; set +a
-uv run python examples/cloudflare_web/server.py
+cd examples/cloudflare && cat README.md
 ```
-
-Open `PUBLIC_URL` in Chrome and press **Start call**.
 
 ## Writing a connector
 
@@ -98,10 +93,12 @@ channel mixing to and from the agent happen in the core.
 - Room features: data channels, participant attributes, RPC, text streams.
 - `livekit-sip`: telephony needs its own path (WebSocket media streams, SIP/RTP).
 
-## Tests
+## Develop
 
 ```sh
+uv sync --all-packages     # the package, dev tools and every example
 uv run pytest
+uv run ruff check . && uv run ruff format --check .
 ```
 
 The Cloudflare test runs a whole call against a fake SFU that dials the adapter sockets the

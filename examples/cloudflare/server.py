@@ -7,7 +7,7 @@ Call flow
    to the browser's session.
 3. The page answers that offer (``/api/answer``) and the AgentSession starts.
 
-Run from the repo root:  uv run python examples/cloudflare_web/server.py
+Run:  cd examples/cloudflare && uv run server.py   (see README.md)
 """
 
 from __future__ import annotations
@@ -16,18 +16,14 @@ import asyncio
 import json
 import logging
 import os
-import sys
 from pathlib import Path
 
+import agent as voice_agent
 import aiohttp
 from aiohttp import web
 
-sys.path.insert(0, str(Path(__file__).parent))
-
-import agent as voice_agent  # noqa: E402
-
-from livekit_any_sfu import run_agent  # noqa: E402
-from livekit_any_sfu.cloudflare import (  # noqa: E402
+from livekit_any_sfu import run_agent
+from livekit_any_sfu.cloudflare import (
     CloudflareAdapters,
     CloudflareError,
     CloudflareTransport,
