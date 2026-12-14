@@ -134,9 +134,9 @@ from livekit_any_sfu.cloudflare import CloudflareAdapters, RealtimeSFU
 sfu = RealtimeSFU(app_id, app_secret, aiohttp_session)
 adapters = CloudflareAdapters(sfu, public_url="https://bot.example.com")
 adapters.add_routes(app)  # your aiohttp app; or route GET /cf-adapter/{call_id}/{direction}
-                          # to adapters.handle
+# to adapters.handle
 
-transport = await adapters.connect(caller_session_id, "mic")    # caller's published track
+transport = await adapters.connect(caller_session_id, "mic")  # caller's published track
 await sfu.pull_tracks(caller_session_id, [transport.agent_track])  # caller hears the agent
 # ... finish the caller's renegotiation, then:
 await run_agent(session, agent, transport, greeting="Greet the caller.")
