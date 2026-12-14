@@ -8,6 +8,7 @@ dependencies = [
     "livekit-any-sfu",
     "livekit-plugins-openai>=1.9,<2",
     "livekit-plugins-silero>=1.9,<2",
+    "python-dotenv>=1.0",
 ]
 
 [tool.uv]

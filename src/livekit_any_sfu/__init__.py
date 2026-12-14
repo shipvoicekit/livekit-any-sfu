@@ -5,7 +5,7 @@ audio slots the way RoomIO does, and a connector moves PCM between them and its 
 """
 
 from .audio import PcmAudioInput, PcmAudioOutput, PcmFormat
-from .session import Transport, attach, run_agent
+from .session import Transport, attach, run_agent, start_session, wait_for_end
 from .stats import CallStats
 
 __all__ = [
@@ -16,6 +16,8 @@ __all__ = [
     "Transport",
     "attach",
     "run_agent",
+    "start_session",
+    "wait_for_end",
 ]
 
 __version__ = "0.1.0"

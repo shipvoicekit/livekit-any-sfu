@@ -112,7 +112,7 @@ class CloudflareAdapters:
         self.transports: dict[str, CloudflareTransport] = {}
 
     def add_routes(self, app: web.Application) -> None:
-        app.router.add_get(f"{self.path}/{{call_id}}/{{direction}}", self._handle)
+        app.router.add_get(f"{self.path}/{{call_id}}/{{direction}}", self.handle)
 
     async def connect(
         self, session_id: str, track_name: str, *, agent_track_name: str | None = None
@@ -154,7 +154,8 @@ class CloudflareAdapters:
         await t.closed.wait()
         self.transports.pop(t.id, None)
 
-    async def _handle(self, request: web.Request) -> web.WebSocketResponse:
+    async def handle(self, request: web.Request) -> web.WebSocketResponse:
+        """aiohttp handler for ``{path}/{call_id}/{direction}``; the SFU's adapters dial it."""
         t = self.transports.get(request.match_info["call_id"])
         direction = request.match_info["direction"]
         if (

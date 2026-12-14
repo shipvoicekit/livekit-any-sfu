@@ -43,6 +43,37 @@ def attach(session: AgentSession, transport: Transport) -> None:
             )
 
 
+async def start_session(
+    session: AgentSession, agent: Agent, transport: Transport, **start_kwargs: Any
+) -> None:
+    """Attach the transport and start the session. Returns once the session is running."""
+    attach(session, transport)
+    transport.audio_input.start()
+    transport.audio_output.start()
+    start_kwargs.setdefault("record", False)
+    await session.start(agent, **start_kwargs)
+
+
+async def wait_for_end(session: AgentSession | None, transport: Transport) -> None:
+    """Wait until the SFU side closes or the session closes itself, then close both."""
+    try:
+        waits = [asyncio.create_task(transport.closed.wait())]
+        if session is not None:
+            session_closed = asyncio.Event()
+            session.on("close", lambda _ev: session_closed.set())
+            waits.append(asyncio.create_task(session_closed.wait()))
+        try:
+            await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for w in waits:
+                w.cancel()
+    finally:
+        if session is not None:
+            with contextlib.suppress(Exception):
+                await session.aclose()
+        await transport.aclose()
+
+
 async def run_agent(
     session: AgentSession,
     agent: Agent,
@@ -52,22 +83,13 @@ async def run_agent(
     **start_kwargs: Any,
 ) -> None:
     """Start the session on the transport and return when the call ends."""
-    attach(session, transport)
-    transport.audio_input.start()
-    transport.audio_output.start()
-    start_kwargs.setdefault("record", False)
     try:
-        await session.start(agent, **start_kwargs)
+        await start_session(session, agent, transport, **start_kwargs)
         if greeting:
             session.generate_reply(instructions=greeting)
-        closed = asyncio.create_task(transport.closed.wait())
-        session_closed = asyncio.Event()
-        session.on("close", lambda _ev: session_closed.set())
-        ended = asyncio.create_task(session_closed.wait())
-        await asyncio.wait([closed, ended], return_when=asyncio.FIRST_COMPLETED)
-        closed.cancel()
-        ended.cancel()
-    finally:
+    except BaseException:
         with contextlib.suppress(Exception):
             await session.aclose()
         await transport.aclose()
+        raise
+    await wait_for_end(session, transport)
