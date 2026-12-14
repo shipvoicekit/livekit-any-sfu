@@ -3,6 +3,8 @@ name = "livekit-any-sfu"
 version = "0.1.0"
 description = "Run LiveKit Agents on SFUs other than LiveKit's: Cloudflare Realtime SFU first, more connectors to come"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Mahimai Raja J" }]
 keywords = ["livekit", "livekit-agents", "voice-ai", "webrtc", "sfu", "cloudflare"]

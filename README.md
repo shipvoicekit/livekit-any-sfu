@@ -103,3 +103,7 @@ uv run ruff check . && uv run ruff format --check .
 
 The Cloudflare test runs a whole call against a fake SFU that dials the adapter sockets the
 way Cloudflare does, with a real `AgentSession`, and no API keys.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
