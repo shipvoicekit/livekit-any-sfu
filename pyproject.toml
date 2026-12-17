@@ -1,17 +1,38 @@
 [project]
 name = "livekit-any-sfu"
-version = "0.1.0"
-description = "Run LiveKit Agents on SFUs other than LiveKit's: Cloudflare Realtime SFU first, more connectors to come"
+dynamic = ["version"]
+description = "Run an unchanged LiveKit Agents voice agent on other SFUs, starting with Cloudflare Realtime SFU. No LiveKit server."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Mahimai Raja J" }]
-keywords = ["livekit", "livekit-agents", "voice-ai", "webrtc", "sfu", "cloudflare"]
+maintainers = [{ name = "Mahimai Raja J" }]
+keywords = [
+    "livekit",
+    "livekit-agents",
+    "voice-ai",
+    "voice-agent",
+    "webrtc",
+    "sfu",
+    "cloudflare",
+    "cloudflare-realtime",
+]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Framework :: AsyncIO",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Topic :: Multimedia :: Sound/Audio",
-    "Topic :: Communications :: Telephony",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Conferencing",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 dependencies = [
     "livekit-agents==1.9.2",
@@ -20,7 +41,10 @@ dependencies = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/shipvoicekit/livekit-any-sfu"
 Repository = "https://github.com/shipvoicekit/livekit-any-sfu"
+Issues = "https://github.com/shipvoicekit/livekit-any-sfu/issues"
+Changelog = "https://github.com/shipvoicekit/livekit-any-sfu/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
@@ -33,8 +57,14 @@ dev = [
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/livekit_any_sfu/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/livekit_any_sfu"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 
 [tool.uv.workspace]
 members = ["examples/*"]
