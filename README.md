@@ -119,7 +119,7 @@ sfu = RealtimeSFU(app_id, app_secret, aiohttp_session)
 adapters = CloudflareAdapters(sfu, public_url="https://bot.example.com")
 adapters.add_routes(app)  # your aiohttp app, reachable at public_url
 
-transport = await adapters.connect(caller_session_id, "mic")       # the caller's track
+transport = await adapters.connect(caller_session_id, "mic")  # the caller's track
 await sfu.pull_tracks(caller_session_id, [transport.agent_track])  # the caller hears the agent
 # finish the caller's renegotiation, then:
 await run_agent(session, agent, transport, greeting="Greet the caller.")
