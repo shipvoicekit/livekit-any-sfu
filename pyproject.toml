@@ -1,7 +1,7 @@
 [project]
 name = "livekit-any-sfu"
 dynamic = ["version"]
-description = "Run an unchanged LiveKit Agents voice agent on other SFUs, starting with Cloudflare Realtime SFU. No LiveKit server."
+description = "Run a LiveKit Agents voice agent on any SFU through pluggable transports. Cloudflare Realtime SFU is the first."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -35,7 +35,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "livekit-agents==1.9.2",
+    "livekit-agents>=1.9.2,<1.10",
     "aiohttp>=3.10",
     "numpy>=1.26",
 ]

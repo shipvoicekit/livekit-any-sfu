@@ -1463,7 +1463,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.10" },
-    { name = "livekit-agents", specifier = "==1.9.2" },
+    { name = "livekit-agents", specifier = ">=1.9.2,<1.10" },
     { name = "numpy", specifier = ">=1.26" },
 ]
 

@@ -1,6 +1,7 @@
 """livekit_any_sfu.runner relies on LiveKit Agents internals that its public API doesn't
-promise. If one of these fails after a livekit-agents upgrade, revisit runner.py before
-loosening the pin in pyproject.toml."""
+promise. CI runs this file on livekit-agents 1.9.2 (the floor) and the newest 1.9.x. If one
+of these fails after a livekit-agents release, fix runner.py before widening the range in
+pyproject.toml."""
 
 import inspect
 from importlib.metadata import version
@@ -8,12 +9,13 @@ from importlib.metadata import version
 from livekit.agents import AgentServer, AgentSession, JobContext, get_job_context
 from livekit.agents.ipc import job_proc_lazy_main
 from livekit.agents.worker import JobExecutorType
+from packaging.version import Version
 
 from livekit_any_sfu import runner
 
 
-def test_pinned_version():
-    assert version("livekit-agents") == "1.9.2"
+def test_supported_version():
+    assert Version("1.9.2") <= Version(version("livekit-agents")) < Version("1.10")
 
 
 def test_server_runs_without_livekit_and_simulates_jobs():

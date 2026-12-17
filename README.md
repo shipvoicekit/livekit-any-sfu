@@ -1,32 +1,60 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/how-it-works.png" alt="livekit-any-sfu: a browser talks to a LiveKit voice agent through Cloudflare Realtime SFU, with no LiveKit server" width="100%">
+  <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/components.png" alt="livekit-any-sfu components: SFU transports, audio I/O, call runner and stats between your SFU and your LiveKit agent" width="100%">
 </p>
 
-<h3 align="center">Your LiveKit voice agent, on any SFU. Change one line.</h3>
+<h3 align="center">Run your LiveKit agent on any SFU. Change one line.</h3>
 
 <p align="center">
   <a href="https://pypi.org/project/livekit-any-sfu/"><img src="https://img.shields.io/pypi/v/livekit-any-sfu?style=flat-square&labelColor=0d1117&color=79c0ff" alt="PyPI"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-79c0ff?style=flat-square&labelColor=0d1117" alt="Python 3.10+">
-  <img src="https://img.shields.io/badge/livekit--agents-1.9.2-d2a8ff?style=flat-square&labelColor=0d1117" alt="livekit-agents 1.9.2">
+  <img src="https://img.shields.io/badge/livekit--agents-1.9.x-d2a8ff?style=flat-square&labelColor=0d1117" alt="livekit-agents 1.9.x">
+  <img src="https://img.shields.io/badge/transports-pluggable-7ee787?style=flat-square&labelColor=0d1117" alt="Pluggable transports">
   <img src="https://img.shields.io/badge/license-Apache--2.0-f2cc60?style=flat-square&labelColor=0d1117" alt="Apache-2.0 license">
-  <img src="https://img.shields.io/badge/LiveKit%20server-not%20needed-7ee787?style=flat-square&labelColor=0d1117" alt="No LiveKit server needed">
 </p>
 
-LiveKit Agents expects a LiveKit server between your users and your agent. This package swaps that server for the SFU you already have. Your agent code
-stays exactly as it is: `AgentServer`, `JobContext`, `AgentSession`, plugins, tools, turn
-detection. Cloudflare Realtime SFU works today, and each new SFU is a small transport.
+livekit-any-sfu connects a [LiveKit Agents](https://github.com/livekit/agents) voice agent to
+the media server you already run. Your agent code stays as it is: `AgentServer`,
+`JobContext`, `AgentSession`, plugins, tools, turn detection. A small **transport** moves the
+caller's audio between your SFU and the agent. Cloudflare Realtime SFU is the first
+transport, and more are on the way.
 
-Take the [LiveKit agent starter](https://github.com/livekit-examples/agent-starter-python/blob/main/src/agent.py) and change one line:
+## What's inside
+
+| Component | What it does |
+| --- | --- |
+| **Transports** (`transports/<sfu>/`) | One per SFU. A connector that turns a call into a `Transport`, plus a `run_app(server)` that replaces `cli.run_app(server)`. |
+| **Audio I/O** (`PcmAudioInput`, `PcmAudioOutput`) | Raw PCM in and out of `AgentSession`: resampling and mixing, paced 20 ms frames, barge-in that cuts the agent off fast, and keepalive silence between replies. |
+| **Call runner** (`CallRunner`, `serve`) | Your `AgentServer` and entrypoint, unchanged: one LiveKit job per call, each on its own thread. `serve` adds logging, `--help`, a public URL or quick tunnel, and the web server. |
+| **Stats** (`CallStats`) | Per-call numbers: turn latency, packets in, frames out. |
+
+## Transports
+
+| Transport | Status | How it connects |
+| --- | --- | --- |
+| Cloudflare Realtime SFU | available | WebSocket adapters stream PCM to your server and back |
+| Daily | planned | daily-python server SDK |
+| WHIP / WHEP (Janus, Galène, MediaMTX, SRS, Dolby) | planned | WebRTC from the agent |
+| mediasoup | planned | PlainTransport RTP |
+| Janus | planned | AudioBridge plain RTP |
+| Vonage Video | planned | Audio Connector WebSocket |
+
+Want another SFU? Open an issue, or see *Adding a transport* below.
+
+## Quickstart
+
+Take the [LiveKit agent starter](https://github.com/livekit-examples/agent-starter-python/blob/main/src/agent.py)
+and swap the runner for your SFU's transport:
 
 ```diff
-+from livekit_any_sfu.transports import cloudflare
++from livekit_any_sfu.transports import <sfu>
  ...
  if __name__ == "__main__":
 -    cli.run_app(server)
-+    cloudflare.run_app(server)
++    <sfu>.run_app(server)
 ```
 
-## Quickstart
+For Cloudflare Realtime SFU, the first transport, that is `cloudflare.run_app(server)`. To
+try it:
 
 ```sh
 pip install livekit-any-sfu livekit-plugins-openai livekit-plugins-silero python-dotenv
@@ -39,19 +67,25 @@ Cloudflare has to reach your machine over https. Set `PUBLIC_URL`, or install
 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
 and a quick tunnel opens for you.
 
-## Transports
+<details>
+<summary><b>Cloudflare Realtime SFU transport: how it works and what we measured</b></summary>
 
-| Transport | Status | How it connects |
-| --- | --- | --- |
-| Cloudflare Realtime SFU (Serverless SFU) | works | WebSocket adapters: the SFU streams PCM to your server and back |
-| WHIP / WHEP servers (Janus, Galène, MediaMTX, SRS, Dolby) | planned | WebRTC from the agent |
-| mediasoup | planned | PlainTransport RTP |
-| Janus | planned | AudioBridge plain RTP |
-| Vonage Video | planned | Audio Connector WebSocket |
+<p align="center">
+  <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/how-it-works.png" alt="A voice call through the Cloudflare transport: browser, Cloudflare Realtime SFU, WebSocket adapter, AgentSession" width="100%">
+</p>
 
-## Measured
+Each call gets two
+[WebSocket adapters](https://developers.cloudflare.com/realtime/sfu/media-transport-adapters/websocket-adapter/):
+egress streams the caller's mic to you as 48 kHz PCM, and ingest publishes the agent's voice
+as a new track the browser pulls. Agent audio goes out 20 ms at a time, 60 ms ahead, so a
+barge-in cuts the agent off within about 60 ms. Between replies it sends silence, because
+Cloudflare closes a quiet ingest socket.
 
-Browser calls through Cloudflare Realtime SFU, OpenAI STT, LLM and TTS:
+`run_app(server, app_id=, app_secret=, public_url=, host=, port=, tunnel=, playground=)`
+reads the same settings from `CF_APP_ID`, `CF_APP_SECRET`, `PUBLIC_URL` and `PORT`.
+`python agent.py --help` lists them.
+
+Measured on browser calls with OpenAI STT, LLM and TTS:
 
 | | |
 | --- | --- |
@@ -63,33 +97,24 @@ Browser calls through Cloudflare Realtime SFU, OpenAI STT, LLM and TTS:
 
 The SFU adds little. Most of the turn is the batch speech-to-text and end-of-turn silence;
 a streaming STT and LiveKit's turn detector are the next things to cut.
+</details>
 
 <details>
 <summary><b>How a call reaches your entrypoint</b></summary>
 
-LiveKit's `AgentServer` normally waits for a LiveKit server to dispatch a job.
-`run_app` starts it the way LiveKit's console mode does, registered nowhere, and runs your
-entrypoint as a job once per call, on its own thread. `ctx.job.room.name` is the call id.
+`AgentServer` normally waits for a job dispatch. A transport's `run_app` starts it the way
+LiveKit's console mode does and runs your entrypoint as a job once per call, on its own
+thread. `ctx.job.room.name` is the call id.
 
 Inside that job, `session.start(agent=..., room=ctx.room)` gets the call's audio in place of
 the room's. Everywhere else `session.start` is LiveKit's own. This leans on LiveKit internals,
-so the package pins `livekit-agents==1.9.2` and `tests/test_livekit_internals.py` fails if
-they move.
-
-For Cloudflare, each call gets two
-[WebSocket adapters](https://developers.cloudflare.com/realtime/sfu/media-transport-adapters/websocket-adapter/):
-egress streams the caller's mic to you as 48 kHz PCM, ingest publishes the agent's voice as a
-new track the browser pulls. Agent audio goes out 20 ms at a time, 60 ms ahead, so a barge-in
-cuts the agent off within about 60 ms. Between replies it sends silence, because Cloudflare
-closes a quiet ingest socket.
-
-`run_app(server, app_id=, app_secret=, public_url=, host=, port=, tunnel=, playground=)`
-reads the same settings from `CF_APP_ID`, `CF_APP_SECRET`, `PUBLIC_URL` and `PORT`.
-`python agent.py --help` lists them.
+so the package accepts `livekit-agents>=1.9.2,<1.10`. CI runs `tests/test_livekit_internals.py`
+on 1.9.2 and on the newest 1.9.x, so a LiveKit patch that moves them fails CI and gets a fix
+release.
 </details>
 
 <details>
-<summary><b>Use your own frontend</b></summary>
+<summary><b>Use your own frontend (Cloudflare transport)</b></summary>
 
 The bundled page at `/` is a reference client with live call stats. Any WebRTC client can
 use the same JSON API:
@@ -158,7 +183,7 @@ livekit_any_sfu/
 </details>
 
 <details>
-<summary><b>What you give up vs a LiveKit server</b></summary>
+<summary><b>Room features a transport does not carry</b></summary>
 
 - Dispatch across machines: calls run as jobs in this process.
 - Room features: `room_options` (such as noise cancellation), data and text streams, RPC,

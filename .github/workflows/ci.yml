@@ -17,3 +17,29 @@ jobs:
       - run: uv sync --all-packages
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run pytest -q
+  livekit-range:
+    # The package accepts livekit-agents>=1.9.2,<1.10 and leans on its internals.
+    # Run everything on the floor and on the newest 1.9.x, so a LiveKit patch that
+    # moves those internals fails here before users hit it.
+    name: livekit-agents ${{ matrix.livekit }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        livekit: ["floor", "newest"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - name: Resolve livekit-agents
+        run: |
+          if [ "${{ matrix.livekit }}" = "floor" ]; then
+            uv lock -P livekit-agents==1.9.2
+          else
+            uv lock -P livekit-agents -P livekit-plugins-openai -P livekit-plugins-silero
+          fi
+      - run: uv sync --all-packages --locked
+      - run: uv run --locked python -c "from importlib.metadata import version; print('livekit-agents', version('livekit-agents'))"
+      - run: uv run --locked pytest -q tests/test_livekit_internals.py
+      - run: uv run --locked pytest -q

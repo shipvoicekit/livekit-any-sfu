@@ -11,5 +11,5 @@ First release.
   is unset.
 - SFU-agnostic core (`PcmAudioInput`, `PcmAudioOutput`, `CallRunner`, `serve`, `CallStats`)
   for adding transports.
-- Requires `livekit-agents==1.9.2`; `tests/test_livekit_internals.py` guards the internals
-  the runner relies on.
+- Requires `livekit-agents>=1.9.2,<1.10`. `tests/test_livekit_internals.py` guards the
+  internals the runner relies on, and CI runs it on 1.9.2 and on the newest 1.9.x.
