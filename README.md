@@ -20,10 +20,20 @@ coming.
 
 ## How it works
 
-![A phone call through the usual LiveKit path and through livekit-any-sfu with Cloudflare, with the same agent](https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/phone-story.png)
+LiveKit Agents still runs your agent. The audio just takes a different road.
 
-LiveKit Agents still runs your agent. The audio just takes a different road. Here's what a
-phone call looks like on Cloudflare compared to the usual LiveKit setup:
+<details>
+<summary><b>See a phone call on LiveKit and on Cloudflare</b></summary>
+
+<br>
+
+The usual LiveKit setup:
+
+![A phone call on LiveKit: Twilio Elastic SIP Trunk to LiveKit SIP, caller and agent are two participants in one room](https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/livekit-phone-call.png)
+
+The same call with livekit-any-sfu on Cloudflare:
+
+![A phone call on Cloudflare: Twilio Dial Sip to Cloudflare SIP dial-in, the caller is a track on the SFU, WebSocket adapters carry audio to livekit-any-sfu and the same LiveKit agent](https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/cloudflare-phone-call.png)
 
 | Usual LiveKit setup | With livekit-any-sfu on Cloudflare |
 | --- | --- |
@@ -31,6 +41,8 @@ phone call looks like on Cloudflare compared to the usual LiveKit setup:
 | Caller joins a LiveKit room | Caller is a track on Cloudflare Realtime SFU |
 | Your agent joins the room | Two WebSocket adapters stream audio to and from your agent |
 | `AgentSession`, plugins, tools | Same as before |
+
+</details>
 
 ## Transports
 
