@@ -1415,7 +1415,7 @@ wheels = [
 
 [[package]]
 name = "livekit-agents"
-version = "1.9.2"
+version = "1.9.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -1458,9 +1458,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "watchfiles" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/19/73/1cda47a7161e2e5ed4fe0638bcbc21ca07c222898c3819aabf243cee2671/livekit_agents-1.9.2.tar.gz", hash = "sha256:75ee1d90835bb79ae0f92f39108bbafa24f7df6b5fee25bc34ff7fb11e17d729", size = 2956010, upload-time = "2026-12-10T19:18:43.15Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/2d/e59392e31de3f54d2d7499ebd50aa18ce5637e6d1a67ee659a6d5608e207/livekit_agents-1.9.3.tar.gz", hash = "sha256:bc54073984f26e94ff188370712e86937003b02e620f0917e99a0d93b89a1a68", size = 2972471, upload-time = "2026-12-14T22:00:23.963Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5e/13/5b9d9bf782685efe1e2452f4e202e7bae2e28e57701d7690bb62ef5003a4/livekit_agents-1.9.2-py3-none-any.whl", hash = "sha256:8d3d5bc6cfd29427fde4e3cfb330122200df4916ff3ee55eeebd6aa01ab51b70", size = 3100360, upload-time = "2026-12-10T19:18:41.254Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/28/81710cc654bccbdb88b4784cbf90819b64b916a9a67e5e597116ad9d7b13/livekit_agents-1.9.3-py3-none-any.whl", hash = "sha256:6664a2b1f8d99eae79303019f6c4b98c17986011b2f92db621fc215726e5e400", size = 3118480, upload-time = "2026-12-14T22:00:21.319Z" },
 ]
 
 [package.optional-dependencies]
@@ -1608,7 +1608,7 @@ wheels = [
 
 [[package]]
 name = "livekit-plugins-openai"
-version = "1.9.2"
+version = "1.9.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx2", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -1616,14 +1616,14 @@ dependencies = [
     { name = "livekit-agents", extra = ["codecs", "images"] },
     { name = "openai" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4d/62/ff1c833e2233ee3c5674c9a58f7a3959a26543ed9295ae67df2bb041ce8c/livekit_plugins_openai-1.9.2.tar.gz", hash = "sha256:d7426fb223c3bf491df911b3e5eded02cf8916fa48bb4f005271d77c56f2e8aa", size = 42735, upload-time = "2026-12-10T19:20:29.4Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/29/a3/c1d328a5b3fbd364b2d29eaf8fb52e9610719f916fffd11f28b396b966e9/livekit_plugins_openai-1.9.3.tar.gz", hash = "sha256:c836c69588ca194febc736f31b6756eafd77d7c594225a36e7a408b624381dd4", size = 42730, upload-time = "2026-12-14T22:02:10.952Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/79/48/1f6b9b0f7e3e53e23902e6daa142cc539bae4f240df203873e8a44c2a1ae/livekit_plugins_openai-1.9.2-py3-none-any.whl", hash = "sha256:4e88a2bb1bf598e52282033f24d51a775e9349b83fd574ec532551b193daa1d6", size = 50442, upload-time = "2026-12-10T19:20:28.122Z" },
+    { url = "https://files.pythonhosted.org/packages/76/c2/262924a644fd0621656373e9b02d933d41b0d040bbe90ba893b8c5c33475/livekit_plugins_openai-1.9.3-py3-none-any.whl", hash = "sha256:cff947347b854c5e4b0878eaaee8192d7f08991e7f878caacad7f814af1fa383", size = 50443, upload-time = "2026-12-14T22:02:09.024Z" },
 ]
 
 [[package]]
 name = "livekit-plugins-silero"
-version = "1.9.2"
+version = "1.9.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "livekit-agents" },
@@ -1633,9 +1633,9 @@ dependencies = [
     { name = "onnxruntime", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "onnxruntime", version = "1.32.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a7/0b/1022220aaa918d26296b0ceb1ff36049854bf85ce4a685544118f51f55ed/livekit_plugins_silero-1.9.2.tar.gz", hash = "sha256:8a398a1c0f6bfb41a813de62f57f4e7292990e31af1f14e41a52e3602e5ffa9e", size = 1955789, upload-time = "2026-12-10T19:20:48.919Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/13/4c/c3ca3d69d7e4122d14cb2692333592f0f73c0eba093a57656f04ca38a7a3/livekit_plugins_silero-1.9.3.tar.gz", hash = "sha256:2587d5adef02ab34860282ace9f23103144ea6c3da46afcd069c1c64476b0a1a", size = 1955781, upload-time = "2026-12-14T22:02:38.677Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/01/bc/ac3c2cba28f46f6d03c6aa2ae6f064c77e8eacd90edda0551907d7f452d6/livekit_plugins_silero-1.9.2-py3-none-any.whl", hash = "sha256:1f6ef85f479736c904323a9d3ba8d65f0158a84d12e293c66ff9ba427c8ac4b4", size = 3903421, upload-time = "2026-12-10T19:20:47.095Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/c8/356f84ea8a67c9338719dcb04d40a181e20ce45dd4700b6b41e25870f2aa/livekit_plugins_silero-1.9.3-py3-none-any.whl", hash = "sha256:f96c635d69f7a5bd3e53b2e4450fdc7aac8fbf1b5b9b030b7ec505d002152783", size = 3903421, upload-time = "2026-12-14T22:02:37.03Z" },
 ]
 
 [[package]]
