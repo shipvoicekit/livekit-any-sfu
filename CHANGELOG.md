@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Phone calls on the Daily transport. `python agent.py phone-setup` saves a
+  `DAILY_PHONE_TOKEN`; with it set, `start` and `dev` also answer a Twilio number whose voice
+  URL is `<PUBLIC_URL>/daily/twilio/voice/<token>`. Each call gets a new private Daily room
+  with SIP dial-in on Daily's own SIP provider: the agent joins, waits for `dialin-ready`,
+  and Twilio's call is sent to the room's SIP address with `<Dial><Sip>`. The caller is a SIP
+  participant with `sip.phoneNumber` and `sip.trunkPhoneNumber`. Calls run side by side and
+  each room is deleted when its call ends. With `TWILIO_AUTH_TOKEN` set, Twilio's request
+  signature is checked. Buys nothing and changes nothing at Twilio.
+- Keypad digits: `CallRunner.send_dtmf(name, digit)` makes the job's room emit
+  `sip_dtmf_received` with an `rtc.SipDTMF`, as LiveKit SIP does. Daily phone calls use it.
+- Fix: calls running at the same time shared one stand-in room, so the last caller's
+  identity and attributes showed in every job. Each job now gets its own room, with working
+  room events.
+
 ## 0.2.0 (2026-12-19)
 
 - Daily transport: `livekit_any_sfu.transports.daily.run_app(server)` serves an unchanged

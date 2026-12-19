@@ -11,10 +11,12 @@ Inside the job, the entrypoint calls ``session.start(agent=..., room=ctx.room)``
 the wrapper points the session's audio at that call's transport and starts the session
 without a room. Every other call to ``start`` goes to LiveKit's original unchanged.
 
-A call can bring a caller (``Caller``): before the entrypoint runs, the fake room's one remote
-participant takes its identity, kind and attributes, so ``ctx.wait_for_participant()`` and
-``participant.attributes`` read as they do on LiveKit (a phone caller is kind SIP with
-``sip.phoneNumber``).
+Each call's job gets a stand-in room of its own (LiveKit's fake jobs would otherwise share
+one). A call can bring a caller (``Caller``): before the entrypoint runs, that room's one
+remote participant takes its identity, kind and attributes, so ``ctx.wait_for_participant()``
+and ``participant.attributes`` read as they do on LiveKit (a phone caller is kind SIP with
+``sip.phoneNumber``). The room's events work too: ``CallRunner.send_dtmf`` makes it emit
+``sip_dtmf_received``.
 
 Jobs run on LiveKit's thread executor, each with its own event loop, so the transport's
 audio classes hand PCM across loops (see ``PcmAudioInput`` / ``PcmAudioOutput``).
@@ -33,6 +35,7 @@ from typing import Any
 
 from livekit import rtc
 from livekit.agents import AgentServer, AgentSession, JobContext, get_job_context
+from livekit.agents.ipc.mock_room import create_mock_room
 from livekit.agents.worker import JobExecutorType, ServerEnvOption
 
 from .session import Transport, attach
@@ -65,6 +68,17 @@ class _Call:
 
 
 _calls: dict[str, _Call] = {}
+
+# RFC 4733 event codes, as LiveKit SIP reports them in ``SipDTMF.code``
+DTMF_CODES = {
+    **{str(i): i for i in range(10)},
+    "*": 10,
+    "#": 11,
+    "A": 12,
+    "B": 13,
+    "C": 14,
+    "D": 15,
+}
 _original_start: Any = None
 
 
@@ -90,14 +104,26 @@ def install_session_hook() -> None:
     AgentSession.start = start  # type: ignore[method-assign]
 
 
-def _show_caller(ctx: JobContext, caller: Caller) -> None:
-    """Make the fake room's remote participant look like ``caller``."""
-    for p in list(ctx.room.remote_participants.values()):
-        p.identity = caller.identity
-        p.name = caller.name
-        p.kind = caller.kind
-        p.attributes = dict(caller.attributes)
-        p.metadata = ""
+def _own_room(name: str, caller: Caller | None) -> Any:
+    """A stand-in room for one job.
+
+    LiveKit gives every fake job the same cached mock room, so calls running side by side
+    would share one remote participant and one (mocked) event emitter. Each call gets a
+    fresh mock instead, with a working emitter (``on``, ``once``, ``off``, ``emit``) and,
+    when there is one, the caller as its remote participant.
+    """
+    room = create_mock_room.__wrapped__()
+    emitter: rtc.EventEmitter[str] = rtc.EventEmitter()
+    room.on, room.once, room.off, room.emit = emitter.on, emitter.once, emitter.off, emitter.emit
+    room.name = name
+    if caller is not None:
+        for p in room.remote_participants.values():
+            p.identity = caller.identity
+            p.name = caller.name
+            p.kind = caller.kind
+            p.attributes = dict(caller.attributes)
+            p.metadata = ""
+    return room
 
 
 def wrap_entrypoint(server: AgentServer) -> None:
@@ -109,8 +135,9 @@ def wrap_entrypoint(server: AgentServer) -> None:
     @functools.wraps(entry)
     async def entrypoint(ctx: JobContext) -> None:
         call = _calls.get(ctx.job.room.name) if ctx.is_fake_job() else None
+        if call is not None:
+            ctx._room = _own_room(ctx.job.room.name, call.caller)
         if call is not None and call.caller is not None:
-            _show_caller(ctx, call.caller)
             logger.info(
                 "job %s: caller %s, attributes %s",
                 ctx.job.room.name,
@@ -196,6 +223,31 @@ class CallRunner:
         finally:
             _calls.pop(name, None)
             await transport.aclose()
+
+    def send_dtmf(self, name: str, digit: str) -> bool:
+        """Hand a keypad digit the caller pressed to call ``name``'s job.
+
+        The job's room emits ``sip_dtmf_received`` with an ``rtc.SipDTMF``, as it does for a
+        LiveKit SIP caller, so ``ctx.room.on("sip_dtmf_received", ...)`` works unchanged.
+        Returns False when the call or its job isn't running.
+        """
+        call = _calls.get(name)
+        code = DTMF_CODES.get(digit)
+        if call is None or call.job is None or call.job_loop is None or code is None:
+            return False
+        job = call.job
+
+        def emit() -> None:
+            caller = next(iter(job.room.remote_participants.values()), None)
+            job.room.emit(
+                "sip_dtmf_received", rtc.SipDTMF(code=code, digit=digit, participant=caller)
+            )
+
+        try:
+            call.job_loop.call_soon_threadsafe(emit)
+        except RuntimeError:  # the job's loop is closed
+            return False
+        return True
 
     def spawn_call(
         self, name: str, transport: Transport, *, caller: Caller | None = None

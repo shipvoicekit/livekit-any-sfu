@@ -1,4 +1,4 @@
-"""The bits of Daily's REST API the bot needs: a short-lived room and meeting tokens."""
+"""The bits of Daily's REST API the bot needs: short-lived rooms and meeting tokens."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ class DailyError(RuntimeError):
 class Room:
     name: str
     url: str
+    sip_endpoint: str = ""  # with ``sip_dial_in``: the address a phone provider dials
 
 
 class DailyREST:
@@ -40,25 +41,39 @@ class DailyREST:
                 raise DailyError(f"{method} {path}: {resp.status} {data}")
             return data
 
-    async def create_room(self, *, ttl_s: int = 2 * 3600, max_participants: int = 4) -> Room:
-        """A private, audio-first room that expires (and removes everyone) after ``ttl_s``."""
+    async def create_room(
+        self,
+        *,
+        ttl_s: int = 2 * 3600,
+        max_participants: int = 4,
+        sip_dial_in: str | None = None,
+    ) -> Room:
+        """A private, audio-first room that expires (and removes everyone) after ``ttl_s``.
+
+        ``sip_dial_in`` (the caller's display name) turns on SIP dial-in on Daily's own SIP
+        provider: the room gets one audio-only SIP address, returned as ``sip_endpoint``.
+        """
+        properties: dict[str, Any] = {
+            "exp": int(time.time()) + ttl_s,
+            "eject_at_room_exp": True,
+            "max_participants": max_participants,
+            "start_video_off": True,
+            "enable_prejoin_ui": False,
+            "enable_screenshare": False,
+            "enable_chat": False,
+        }
+        if sip_dial_in is not None:
+            properties["sip"] = {
+                "sip_mode": "dial-in",
+                "display_name": sip_dial_in or "Phone",
+                "provider": "daily",
+                "video": False,
+            }
         data = await self._request(
-            "POST",
-            "/rooms",
-            {
-                "privacy": "private",
-                "properties": {
-                    "exp": int(time.time()) + ttl_s,
-                    "eject_at_room_exp": True,
-                    "max_participants": max_participants,
-                    "start_video_off": True,
-                    "enable_prejoin_ui": False,
-                    "enable_screenshare": False,
-                    "enable_chat": False,
-                },
-            },
+            "POST", "/rooms", {"privacy": "private", "properties": properties}
         )
-        return Room(name=data["name"], url=data["url"])
+        endpoint = ((data.get("config") or {}).get("sip_uri") or {}).get("endpoint", "")
+        return Room(name=data["name"], url=data["url"], sip_endpoint=endpoint)
 
     async def meeting_token(
         self, room: str, *, user_name: str, owner: bool = False, ttl_s: int = 2 * 3600

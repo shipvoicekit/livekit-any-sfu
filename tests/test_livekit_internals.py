@@ -29,6 +29,16 @@ def test_server_runs_without_livekit_and_simulates_jobs():
     assert "create_mock_room" in inspect.getsource(job_proc_lazy_main)
 
 
+def test_each_call_can_have_its_own_mock_room():
+    # the cached mock room is shared by every fake job; runner builds uncached ones and
+    # swaps them in as the job context's room
+    from livekit.agents.ipc.mock_room import create_mock_room
+
+    assert create_mock_room.__wrapped__() is not create_mock_room.__wrapped__()
+    assert "self._room = room" in inspect.getsource(JobContext.__init__)
+    assert "return self._room" in inspect.getsource(JobContext.room.fget)
+
+
 def test_thread_executor_is_settable():
     assert JobExecutorType.THREAD
     assert "_job_executor_type" in inspect.getsource(AgentServer.__init__)

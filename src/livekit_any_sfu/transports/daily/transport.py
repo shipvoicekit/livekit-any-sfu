@@ -109,6 +109,25 @@ def _event_handler(bot: DailyBot) -> Any:
         def on_error(self, message: str) -> None:
             logger.error("daily error: %s", message)
 
+        # phone calls (SIP dial-in): see ``phone``
+        def on_dialin_ready(self, sip_endpoint: Any) -> None:
+            bot._post(bot._on_dialin, "ready", sip_endpoint)
+
+        def on_dialin_connected(self, data: Any) -> None:
+            bot._post(bot._on_dialin, "connected", data)
+
+        def on_dialin_stopped(self, data: Any) -> None:
+            bot._post(bot._on_dialin, "stopped", data)
+
+        def on_dialin_error(self, data: Any) -> None:
+            bot._post(bot._on_dialin, "error", data)
+
+        def on_dialin_warning(self, data: Any) -> None:
+            bot._post(bot._on_dialin, "warning", data)
+
+        def on_dtmf_event(self, data: Any) -> None:
+            bot._post(bot._on_dtmf, data)
+
     return Events()
 
 
@@ -142,6 +161,10 @@ class DailyBot:
         self.gone = asyncio.Event()
         self._leaving = False
         self._released = False
+        # phone calls: set when the room's SIP dial-in endpoint can take a call
+        self.dialin_ready = asyncio.Event()
+        # called with each keypad digit ("0"-"9", "*", "#", "A"-"D") a phone caller presses
+        self.on_dtmf: Callable[[str], None] | None = None
 
     def _post(self, fn: Callable[..., Any], *args: Any) -> None:
         if not self._loop.is_closed():
@@ -215,6 +238,19 @@ class DailyBot:
             for t in list(self.transports.values()):
                 t.end()
             self.gone.set()
+
+    def _on_dialin(self, kind: str, data: Any) -> None:
+        if kind in ("error", "warning"):
+            logger.warning("dial-in %s: %s", kind, data)
+        else:
+            logger.info("dial-in %s", kind)
+        if kind == "ready":
+            self.dialin_ready.set()
+
+    def _on_dtmf(self, data: Any) -> None:
+        tone = str((data or {}).get("tone", "")) if isinstance(data, dict) else ""
+        if tone and self.on_dtmf is not None:
+            self.on_dtmf(tone)
 
     def _on_joined(self, p: dict) -> None:
         pid = p.get("id")
