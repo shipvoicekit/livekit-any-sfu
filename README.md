@@ -15,7 +15,8 @@
 You've built a voice agent with [LiveKit Agents](https://github.com/livekit/agents). This lets
 you run it on the media server you already use. Your agent code doesn't change: same
 `AgentServer`, `AgentSession`, plugins and tools. A small **transport** moves the audio
-between your SFU and your agent. Cloudflare Realtime SFU works today, and more are coming.
+between your SFU and your agent. Cloudflare Realtime SFU and Daily work today, and more are
+coming.
 
 ## How it works
 
@@ -36,7 +37,8 @@ phone call looks like on Cloudflare compared to the usual LiveKit setup:
 | SFU | Status |
 | --- | --- |
 | Cloudflare Realtime SFU | available |
-| Daily, WHIP / WHEP, mediasoup, Janus, Vonage Video | planned |
+| Daily | available |
+| WHIP / WHEP, mediasoup, Janus, Vonage Video | planned |
 
 Want another one? Open an issue, or see *Adding a transport* below.
 
@@ -65,6 +67,37 @@ python agent.py                                              # open the URL it p
 Cloudflare needs to reach your machine over https. Set `PUBLIC_URL`, or install
 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
 and you'll get a quick tunnel automatically.
+
+### On Daily
+
+Same agent, different last line:
+
+```sh
+pip install "livekit-any-sfu[daily]" livekit-plugins-openai livekit-plugins-silero python-dotenv
+curl -O https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/examples/daily/agent.py
+export DAILY_API_KEY=... OPENAI_API_KEY=...   # Daily dashboard > Developers
+python agent.py                                # open the link it prints and start talking
+```
+
+It creates a private room, joins it as the agent, and deletes the room when you stop it. Your
+agent connects out to Daily, so there's nothing to expose. The agent talks to one person at a
+time.
+
+## Where the media runs
+
+|  | LiveKit Cloud | Cloudflare Realtime SFU | Daily |
+| --- | --- | --- | --- |
+| Agent code change | none (the starter) | one line: `cloudflare.run_app(server)` | one line: `daily.run_app(server)` |
+| Browser calls | yes | yes | yes |
+| Phone in | LiveKit SIP and Phone Numbers | Cloudflare SIP dial-in (beta) through `phone-setup` | Daily supports it; not in this package yet |
+| Phone out, DTMF, transfer | yes | not yet (Cloudflare SIP is inbound only) | Daily supports them; not in this package yet |
+| Public URL for the agent | no | yes (a cloudflared tunnel if `PUBLIC_URL` is unset) | no |
+| Media price | $0.0005 per participant minute (Ship plan) | $0.05 per GB sent to clients | $0.00099 per participant minute, audio only |
+| Free each month | 5,000 WebRTC minutes (Build plan) | 1,000 GB | 10,000 participant minutes |
+
+Prices from each vendor's pricing page, December 2026. Check them before you plan costs. Your
+agent runs on your own machine here, so agent hosting isn't part of these numbers. Daily
+bills at the audio-only rate while nobody in the room sends video.
 
 ## Phone calls
 
@@ -102,7 +135,8 @@ A transport is a folder in `livekit_any_sfu/transports/` with two pieces:
 2. A `run_app(server)` that calls `CallRunner(server).spawn_call(call_id, transport)` for each
    call.
 
-Copy `transports/cloudflare/` as a starting point, and add an example and tests with a fake SFU.
+Copy `transports/cloudflare/` (a server the SFU dials) or `transports/daily/` (a client that
+joins a room) as a starting point, and add an example and tests with a fake SFU.
 </details>
 
 <details>
@@ -123,5 +157,6 @@ uv sync --all-packages && uv run pytest   # runs full calls against a fake SFU, 
 ## Credits
 
 Built on [LiveKit Agents](https://github.com/livekit/agents) and
-[Cloudflare Realtime SFU](https://developers.cloudflare.com/realtime/sfu/). Apache-2.0, see
+[Cloudflare Realtime SFU](https://developers.cloudflare.com/realtime/sfu/) and
+[daily-python](https://github.com/daily-co/daily-python). Apache-2.0, see
 [LICENSE](https://github.com/shipvoicekit/livekit-any-sfu/blob/main/LICENSE).

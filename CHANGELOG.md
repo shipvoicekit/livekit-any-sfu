@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Daily transport: `livekit_any_sfu.transports.daily.run_app(server)` serves an unchanged
+  `AgentServer` in a Daily room. It creates a private room (or uses `DAILY_ROOM_URL`),
+  joins it as the agent with an audio-only, camera-off client, and prints a link to join.
+  Each person who joins runs the entrypoint once, with them as the job's remote
+  participant. One person at a time. When the room expires the program exits; Ctrl-C and
+  expiry both leave, release the client, delete a room it created, then shut Daily down.
+  Install with `pip install "livekit-any-sfu[daily]"` (pins `daily-python==0.40.0`).
 - Phone calls on the Cloudflare transport through Cloudflare Realtime SFU SIP dial-in (beta).
   `python agent.py phone-setup` creates the SIP address and saves it to .env; `start` and
   `dev` then answer phone calls next to browser calls, with no change to `agent.py`. Each
