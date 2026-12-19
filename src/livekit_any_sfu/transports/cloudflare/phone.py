@@ -50,6 +50,7 @@ from livekit import rtc
 
 from ...audio import PcmAudioInput, PcmFormat
 from ...runner import Caller, CallRunner
+from ...serve import update_env_file
 from .api import CloudflareError, RealtimeSFU
 from .transport import CloudflareAdapters, CloudflareTransport
 
@@ -466,23 +467,6 @@ async def twiml(request: web.Request, config: PhoneConfig) -> web.Response:
 
 
 # -- phone-setup -----------------------------------------------------------------------------
-
-
-def update_env_file(path: Path, values: dict[str, str]) -> None:
-    """Set ``KEY=value`` lines in a .env file, keeping every other line. Created mode 600."""
-    lines = path.read_text().splitlines() if path.exists() else []
-    left = dict(values)
-    out = []
-    for line in lines:
-        key = line.split("=", 1)[0].strip().removeprefix("export ").strip()
-        if "=" in line and not line.lstrip().startswith("#") and key in left:
-            out.append(f"{key}={left.pop(key)}")
-        else:
-            out.append(line)
-    out += [f"{k}={v}" for k, v in left.items()]
-    if not path.exists():
-        path.touch(mode=0o600)
-    path.write_text("\n".join(out) + "\n")
 
 
 async def phone_setup(

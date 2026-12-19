@@ -92,8 +92,8 @@ python agent.py                                # open the link it prints and sta
 ```
 
 It creates a private room, joins it as the agent, and deletes the room when you stop it. Your
-agent connects out to Daily, so there's nothing to expose. The agent talks to one person at a
-time.
+agent connects out to Daily, so there's nothing to expose. In that room the agent talks to one
+person at a time. Phone calls each get a room of their own (see *Phone calls*).
 
 ## Where the media runs
 
@@ -101,9 +101,10 @@ time.
 | --- | --- | --- | --- |
 | Agent code change | none (the starter) | one line: `cloudflare.run_app(server)` | one line: `daily.run_app(server)` |
 | Browser calls | yes | yes | yes |
-| Phone in | LiveKit SIP and Phone Numbers | Cloudflare SIP dial-in (beta) through `phone-setup` | Daily supports it; not in this package yet |
-| Phone out, DTMF, transfer | yes | not yet (Cloudflare SIP is inbound only) | Daily supports them; not in this package yet |
-| Public URL for the agent | no | yes (a cloudflared tunnel if `PUBLIC_URL` is unset) | no |
+| Phone in | LiveKit SIP and Phone Numbers | Cloudflare SIP dial-in (beta) through `phone-setup` | your Twilio number through `phone-setup` (Daily SIP dial-in) |
+| DTMF | yes | not yet (Cloudflare SIP is inbound only) | yes, as `sip_dtmf_received` |
+| Phone out, transfer | yes | not yet | Daily supports them; not in this package yet |
+| Public URL for the agent | no | yes (a cloudflared tunnel if `PUBLIC_URL` is unset) | only for phone calls |
 | Media price | $0.0005 per participant minute (Ship plan) | $0.05 per GB sent to clients | $0.00099 per participant minute, audio only |
 | Free each month | 5,000 WebRTC minutes (Build plan) | 1,000 GB | 10,000 participant minutes |
 
@@ -130,6 +131,39 @@ It's a beta, so it's inbound only: no DTMF, transfer or dial-out yet.
 
 In our tests with OpenAI STT, LLM and TTS, the agent answered in about 1.9 s on browser calls
 and 3.1 s on phone calls (p50).
+
+<details>
+<summary><b>Phone calls on Daily</b></summary>
+
+<br>
+
+The Daily transport answers your own Twilio number. Each call gets a new private Daily room
+with SIP dial-in, the agent joins it, and Twilio sends the call there. Calls run side by side,
+one room each, and each room is deleted when its call ends. `agent.py` stays the same:
+
+```sh
+python agent.py phone-setup   # saves DAILY_PHONE_TOKEN to .env and prints the voice URL
+python agent.py start         # takes the browser room and phone calls
+```
+
+Set your Twilio number's voice URL (HTTP POST) to
+`<PUBLIC_URL>/daily/twilio/voice/<DAILY_PHONE_TOKEN>`. Use a stable `PUBLIC_URL`, since a quick
+tunnel's URL changes on every start. Set `TWILIO_AUTH_TOKEN` and Twilio's request signature is
+checked too.
+
+Your agent sees the caller's number in `sip.phoneNumber` and the number they called in
+`sip.trunkPhoneNumber`. Keypad presses arrive as LiveKit SIP sends them:
+
+```python
+@ctx.room.on("sip_dtmf_received")
+def on_dtmf(ev: rtc.SipDTMF):
+    print("caller pressed", ev.digit)
+```
+
+In our tests (a Twilio number, OpenAI STT, LLM and TTS), callers heard the agent answer in
+about 2.5 s (p50), and two calls at once worked. Daily bills its SIP minutes (about $0.003 to
+$0.02 a minute), on top of Twilio's. Calling out and transfers aren't in the package yet.
+</details>
 
 ## Good to know
 

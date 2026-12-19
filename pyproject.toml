@@ -77,6 +77,8 @@ members = ["examples/*"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+# a test stuck this long prints every thread's stack, so a CI hang shows where it is
+faulthandler_timeout = 120
 
 [tool.ruff]
 line-length = 100
