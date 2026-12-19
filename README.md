@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://pypi.org/project/livekit-any-sfu/"><img src="https://img.shields.io/pypi/v/livekit-any-sfu?style=flat-square&labelColor=0d1117&color=79c0ff" alt="PyPI"></a>
+  <a href="https://github.com/shipvoicekit/livekit-any-sfu/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shipvoicekit/livekit-any-sfu/ci.yml?branch=main&style=flat-square&labelColor=0d1117&label=ci" alt="CI"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-79c0ff?style=flat-square&labelColor=0d1117" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/livekit--agents-1.9.x-d2a8ff?style=flat-square&labelColor=0d1117" alt="livekit-agents 1.9.x">
   <img src="https://img.shields.io/badge/transports-pluggable-7ee787?style=flat-square&labelColor=0d1117" alt="Pluggable transports">
@@ -52,7 +53,7 @@ The same call with livekit-any-sfu on Cloudflare:
 | Daily | available |
 | WHIP / WHEP, mediasoup, Janus, Vonage Video | planned |
 
-Want another one? Open an issue, or see *Adding a transport* below.
+Want another one? Open an issue, or see [Adding a transport](CONTRIBUTING.md#adding-a-transport).
 
 ## Quickstart
 
@@ -195,20 +196,6 @@ Twilio's; a transfer may add a one-time Daily SIP REFER fee.
 - It leans on LiveKit internals, so it pins `livekit-agents>=1.9.2,<1.10`.
 
 <details>
-<summary><b>Adding a transport</b></summary>
-
-A transport is a folder in `livekit_any_sfu/transports/` with two pieces:
-
-1. Something that turns a call into a `Transport`. You push caller audio into a
-   `PcmAudioInput` and send out the frames a `PcmAudioOutput` gives you.
-2. A `run_app(server)` that calls `CallRunner(server).spawn_call(call_id, transport)` for each
-   call.
-
-Copy `transports/cloudflare/` (a server the SFU dials) or `transports/daily/` (a client that
-joins a room) as a starting point, and add an example and tests with a fake SFU.
-</details>
-
-<details>
 <summary><b>Troubleshooting</b></summary>
 
 - **`PUBLIC_URL is not set`**: Cloudflare needs an https URL. Install cloudflared or set `PUBLIC_URL`.
@@ -222,6 +209,10 @@ joins a room) as a starting point, and add an example and tests with a fake SFU.
 git clone https://github.com/shipvoicekit/livekit-any-sfu && cd livekit-any-sfu
 uv sync --all-packages && uv run pytest   # runs full calls against a fake SFU, no keys needed
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to send a fix or add a transport. Questions go to
+[Discussions](https://github.com/shipvoicekit/livekit-any-sfu/discussions), security reports
+to [SECURITY.md](SECURITY.md).
 
 ## Credits
 
