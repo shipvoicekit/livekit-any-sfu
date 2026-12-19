@@ -49,6 +49,8 @@ from .session import Transport, attach
 
 logger = logging.getLogger("livekit_any_sfu")
 
+CLOSE_TIMEOUT_S = 15.0
+
 # kwargs of AgentSession.start that only make sense with a LiveKit room
 _ROOM_KWARGS = ("room", "room_options", "room_input_options", "room_output_options")
 
@@ -445,8 +447,13 @@ class CallRunner:
             task.cancel()
         if self._calls:
             await asyncio.wait(self._calls, timeout=10)
-        with contextlib.suppress(Exception):
-            await self.server.aclose()
+        try:
+            # LiveKit waits for every job process to finish; never let one stuck job hang us
+            await asyncio.wait_for(self.server.aclose(), CLOSE_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            logger.warning("AgentServer did not close in %.0f s; stopping anyway", CLOSE_TIMEOUT_S)
+        except Exception:
+            logger.debug("AgentServer close failed", exc_info=True)
         if self._task is not None:
             with contextlib.suppress(Exception, asyncio.CancelledError):
                 await asyncio.wait_for(self._task, 10)
