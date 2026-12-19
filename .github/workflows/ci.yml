@@ -6,6 +6,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         python: ["3.10", "3.13"]
@@ -23,6 +24,7 @@ jobs:
     # moves those internals fails here before users hit it.
     name: livekit-agents ${{ matrix.livekit }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
