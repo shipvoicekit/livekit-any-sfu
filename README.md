@@ -203,6 +203,25 @@ Twilio's; a transfer may add a one-time Daily SIP REFER fee.
 - **The agent goes quiet**: the SFU closed a socket and the call ended. Start a new one.
 </details>
 
+## Build with it
+
+<details>
+<summary><b>Ideas to build, from a first project to a new transport</b></summary>
+
+Pick one, build it in your own repo with `livekit-any-sfu` as a dependency, then add it to
+[BUILDS.md](BUILDS.md).
+
+| Idea | Transport | What you learn | Difficulty |
+| --- | --- | --- | --- |
+| [Phone receptionist that transfers to a person](docs/ideas/phone-receptionist.md) | Daily + Twilio | inbound calls, tools, `transfer_sip_participant` | Starter |
+| [Call-me-back reminder bot](docs/ideas/call-me-back.md) | Daily + Twilio | outbound calls, `dial`, job metadata | Intermediate |
+| [Same agent on three transports, latency compared](docs/ideas/three-transports.md) | LiveKit, Cloudflare, Daily | `run_app` swaps, call stats | Intermediate |
+| [A new transport: WHIP, Janus or Vonage](docs/ideas/new-transport.md) | yours | the `Transport` contract, PCM in and out | Advanced |
+| [Live captions and translation](docs/ideas/live-captions.md) | Cloudflare | captions and chat on a call | coming in 0.5 |
+| [See-my-screen help desk](docs/ideas/see-my-screen.md) | Cloudflare | video frames for the agent | coming in 0.5 |
+
+</details>
+
 ## Develop
 
 ```sh

@@ -40,6 +40,11 @@ The tests never touch a real SFU, phone network or model. They use fakes for the
 
 Open an issue with the "New transport" form first if you'd like to talk the design through.
 
+## Builds
+
+Built something with the package? Add it to [BUILDS.md](BUILDS.md); ideas are in
+[docs/ideas](docs/ideas/).
+
 ## Live tests
 
 Optional. If you test against a real SFU or phone number, use your own keys in an
