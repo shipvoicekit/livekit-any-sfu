@@ -12,6 +12,7 @@ resolution-markers = [
 [manifest]
 members = [
     "example-cloudflare",
+    "example-daily",
     "livekit-any-sfu",
 ]
 
@@ -717,6 +718,18 @@ wheels = [
 ]
 
 [[package]]
+name = "daily-python"
+version = "0.40.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/45/82/dbed90c0cb23a303b27477ea41d385e21a3a9eb254299955340e29ca4e18/daily_python-0.40.0-cp39-abi3-macosx_13_0_arm64.whl", hash = "sha256:a0c32a24b981a1016003546bce50772a994beb7ff0c8644d4f63003114158d29", size = 12712425, upload-time = "2026-12-19T01:54:04.322Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/85/365964efe2bce924a5601f08fb1622ab893860c38536a475f485958b14fd/daily_python-0.40.0-cp39-abi3-macosx_13_0_x86_64.whl", hash = "sha256:59521020ca039151d4c4442e3bbd75a1620f4bee1baf00f8027424b934ced778", size = 13942522, upload-time = "2026-12-19T01:54:07.707Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/c3/9232cce85cfac8b76dff9172679ae5ee4ad2821053b95afe69f015bb4c83/daily_python-0.40.0-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:309886ea2dc2cf2ade326ff32578867485760962a94f38af858b2c79d5ecea37", size = 14459864, upload-time = "2026-12-19T01:54:10.438Z" },
+    { url = "https://files.pythonhosted.org/packages/03/c1/11232d06adbfa007a9c6776c21e5926063c103fd95a837d965b5c64f21aa/daily_python-0.40.0-cp39-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:57ef94cf9cab52ee7cab6ca47c644305325cbd608ec33d0deaae0766f7a71938", size = 15235707, upload-time = "2026-12-19T01:54:13.332Z" },
+    { url = "https://files.pythonhosted.org/packages/66/77/8b4a6f6477fe77dcc8c8843349a6eb0bc20c34534ecf0a4a974eeb5991f2/daily_python-0.40.0-cp39-abi3-win_amd64.whl", hash = "sha256:4ddc2c0a74e0644c6ad1e252ddaaf06500d5a40f74d1cec9a0bf23e5694e762c", size = 13879168, upload-time = "2026-12-19T01:54:16.619Z" },
+]
+
+[[package]]
 name = "docstring-parser"
 version = "0.18.0"
 source = { registry = "https://pypi.org/simple" }
@@ -748,6 +761,25 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "livekit-any-sfu", editable = "." },
+    { name = "livekit-plugins-openai", specifier = ">=1.9,<2" },
+    { name = "livekit-plugins-silero", specifier = ">=1.9,<2" },
+    { name = "python-dotenv", specifier = ">=1.0" },
+]
+
+[[package]]
+name = "example-daily"
+version = "0.1.0"
+source = { virtual = "examples/daily" }
+dependencies = [
+    { name = "livekit-any-sfu", extra = ["daily"] },
+    { name = "livekit-plugins-openai" },
+    { name = "livekit-plugins-silero" },
+    { name = "python-dotenv" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "livekit-any-sfu", extras = ["daily"], editable = "." },
     { name = "livekit-plugins-openai", specifier = ">=1.9,<2" },
     { name = "livekit-plugins-silero", specifier = ">=1.9,<2" },
     { name = "python-dotenv", specifier = ">=1.0" },
@@ -1453,6 +1485,11 @@ dependencies = [
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
+[package.optional-dependencies]
+daily = [
+    { name = "daily-python" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
@@ -1463,9 +1500,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.10" },
+    { name = "daily-python", marker = "extra == 'daily'", specifier = "==0.40.0" },
     { name = "livekit-agents", specifier = ">=1.9.2,<1.10" },
     { name = "numpy", specifier = ">=1.26" },
 ]
+provides-extras = ["daily"]
 
 [package.metadata.requires-dev]
 dev = [

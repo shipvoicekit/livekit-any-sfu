@@ -17,6 +17,7 @@ keywords = [
     "sfu",
     "cloudflare",
     "cloudflare-realtime",
+    "daily",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -39,6 +40,9 @@ dependencies = [
     "aiohttp>=3.10",
     "numpy>=1.26",
 ]
+
+[project.optional-dependencies]
+daily = ["daily-python==0.40.0"]
 
 [project.urls]
 Homepage = "https://github.com/shipvoicekit/livekit-any-sfu"
