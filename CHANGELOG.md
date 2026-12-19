@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-19)
 
 - Daily phone calls: transfer, hang-up, keypad digits out and calling out, with LiveKit's own
   agent code. On a phone call the job's `transfer_sip_participant`, `add_sip_participant`,

@@ -102,7 +102,7 @@ person at a time. Phone calls each get a room of their own (see *Phone calls*).
 | Agent code change | none (the starter) | one line: `cloudflare.run_app(server)` | one line: `daily.run_app(server)` |
 | Browser calls | yes | yes | yes |
 | Phone in | LiveKit SIP and Phone Numbers | Cloudflare SIP dial-in (beta) through `phone-setup` | your Twilio number through `phone-setup` (Daily SIP dial-in) |
-| DTMF | yes | not yet (Cloudflare SIP is inbound only) | yes, as `sip_dtmf_received` |
+| DTMF | yes | not yet (Cloudflare SIP is inbound only) | yes, both ways (`sip_dtmf_received`, `publish_dtmf`) |
 | Phone out, transfer | yes | not yet | yes, through your Twilio number (`dial`, SIP REFER) |
 | Public URL for the agent | no | yes (a cloudflared tunnel if `PUBLIC_URL` is unset) | only for phone calls |
 | Media price | $0.0005 per participant minute (Ship plan) | $0.05 per GB sent to clients | $0.00099 per participant minute, audio only |
@@ -165,7 +165,7 @@ unchanged:
 
 | In your agent | What happens |
 | --- | --- |
-| `ctx.transfer_sip_participant(p, "+1...")` (or `sip:...`) | Daily sends a SIP REFER, Twilio dials the target, the agent leaves |
+| `ctx.transfer_sip_participant(p, "+1...")` (or `sip:...`) | Daily sends a SIP REFER, Twilio dials the target, the agent leaves; if nobody picks up, the caller hears "Sorry, they didn't answer" |
 | `ctx.delete_room()`, `EndCallTool` | the call ends and its room is deleted |
 | `ctx.room.local_participant.publish_dtmf(...)` | the caller hears the keypad tones |
 | `ctx.api.sip.create_sip_participant(...)` | on a call you placed, returns once they answered |
