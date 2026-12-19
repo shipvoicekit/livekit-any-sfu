@@ -20,45 +20,62 @@ transport, and more are on the way.
 
 ## How it works
 
-The LiveKit Agents runtime runs your agent: `AgentServer`, a job per call, `AgentSession`
-with your STT, LLM and TTS. The media goes through the SFU you pick. A transport connects
-the two: it takes the caller's audio from the SFU as PCM, hands it to `AgentSession`, and
-publishes the agent's voice back to the SFU as a track the caller hears. Below, the SFU is
-Cloudflare Realtime SFU, the first transport.
+### A LiveKit voice agent on a phone number today
 
-Browser call:
+Here is the usual path for a LiveKit voice agent that answers a Twilio number:
 
 ```mermaid
 flowchart LR
-    B[Browser] -- WebRTC --> SFU[Cloudflare Realtime SFU]
-    SFU -- egress adapter, WebSocket PCM --> S[livekit-any-sfu server]
-    S -- ingest adapter, WebSocket PCM --> SFU
-    S <--> A[LiveKit Agents: AgentServer, JobContext, AgentSession]
+    P[Phone] --> T[Twilio number<br/>Elastic SIP Trunk]
+    T -- SIP --> LS[LiveKit SIP<br/>inbound trunk, dispatch rule]
+    LS -- caller joins as a<br/>SIP participant --> R[LiveKit server<br/>room and SFU]
+    R -- agent dispatched,<br/>joins the room --> A[Your agent<br/>AgentServer, JobContext,<br/>AgentSession: STT, LLM, TTS]
 ```
 
-Phone call:
+1. Someone calls your Twilio number. Its Elastic SIP Trunk sends the call to LiveKit SIP.
+2. LiveKit SIP checks the inbound trunk, and a dispatch rule creates a room for the call.
+3. The caller joins that room as a SIP participant, with `sip.phoneNumber` on it.
+4. LiveKit dispatches your agent to the room. Your entrypoint runs, `AgentSession` hears the
+   caller's track and publishes its voice to the room, and LiveKit's SFU carries both.
+
+### The same agent with livekit-any-sfu
+
+Keep step 4, your agent, and move the media to the SFU you pick. With the Cloudflare
+transport, a phone call goes like this:
 
 ```mermaid
 flowchart LR
-    P[Phone] --> T[Twilio number]
-    T -- Dial Sip, digest auth over TLS --> SIP[Cloudflare SIP dial-in]
-    SIP -- signed webhook --> S[livekit-any-sfu server]
-    SIP <-- caller and agent tracks --> SFU[Cloudflare Realtime SFU]
-    SFU -- egress adapter, WebSocket G.711 --> S
-    S -- ingest adapter, WebSocket PCM --> SFU
-    S <--> A[LiveKit Agents: AgentServer, JobContext, AgentSession]
+    P[Phone] --> T[Twilio number<br/>Dial Sip]
+    T -- SIP over TLS --> CS[Cloudflare SIP dial-in]
+    CS -- caller and agent<br/>tracks --> SFU[Cloudflare Realtime SFU]
+    CS -- signed webhook --> S[livekit-any-sfu server<br/>in your agent.py]
+    SFU -- egress adapter:<br/>caller audio --> S
+    S -- ingest adapter:<br/>agent voice --> SFU
+    S --> A[Your agent, unchanged<br/>AgentServer, JobContext,<br/>AgentSession: STT, LLM, TTS]
 ```
 
-| Component | What it does |
+1. Someone calls your Twilio number. The number answers with `<Dial><Sip>` to your
+   Cloudflare SIP address.
+2. Cloudflare SIP dial-in sends your server a signed webhook. Your server publishes the
+   agent's track and answers the call with that track mixed in for the caller.
+3. The caller becomes a track in Cloudflare Realtime SFU. A WebSocket adapter streams it to
+   your server, and another streams the agent's voice back.
+4. Your server runs your entrypoint as a LiveKit job for the call. The caller is a SIP
+   participant with `sip.phoneNumber`, as before.
+
+Each part of the usual path has a counterpart:
+
+| In the usual LiveKit path | With livekit-any-sfu and Cloudflare |
 | --- | --- |
-| Browser or phone | The caller. A browser connects over WebRTC; a phone through its number. |
-| Twilio (or another provider) | Owns the phone number. Its voice setting dials the Cloudflare SIP address with `<Dial><Sip>`. |
-| Cloudflare SIP dial-in | Receives the call, tells your server through a signed webhook, and makes the caller a track in the SFU. |
-| Cloudflare Realtime SFU | Carries the audio: the caller's track and the agent's track. |
-| Egress adapter | WebSocket from the SFU to your server with the caller's audio. |
-| Ingest adapter | WebSocket from your server to the SFU with the agent's voice, published as a new track. |
-| livekit-any-sfu server | Your `agent.py` process: the webhook and browser API, the audio I/O for `AgentSession`, and the call runner that starts one LiveKit job per call. |
-| LiveKit Agents | Your agent, unchanged: `AgentServer`, `JobContext`, `AgentSession` with your STT, LLM and TTS. |
+| Twilio Elastic SIP Trunk to LiveKit SIP | Twilio `<Dial><Sip>` to Cloudflare SIP dial-in |
+| Inbound trunk and dispatch rule | Signed webhook to your server, which answers the call |
+| Room on the LiveKit SFU | Tracks on Cloudflare Realtime SFU |
+| Agent joins the room | Two WebSocket adapters carry the audio to and from your server |
+| Job dispatched to your agent | `run_app` runs your entrypoint as a LiveKit job per call |
+| `AgentSession`, plugins, tools | The same, unchanged |
+
+A browser call takes the same path without the phone parts: the browser publishes its mic to
+the SFU over WebRTC and pulls the agent's track back.
 
 ## Project structure
 
@@ -143,14 +160,7 @@ python agent.py phone-setup   # creates the SIP dial-in address, saves CF_SIP_* 
 python agent.py start         # browser calls and phone calls
 ```
 
-How a phone call reaches the agent (see the diagram in *How it works*):
-
-1. The provider sends the call to the SIP address. Cloudflare signs a webhook to your server.
-2. Your server publishes the agent's track, then answers the call with that track mixed in.
-3. The caller becomes a track in the SFU. The egress adapter streams it to your server.
-4. Your entrypoint runs as a LiveKit job for the call, like a browser call.
-
-On Twilio this is not an Elastic SIP Trunk: the number's voice setting answers with TwiML that
+The path a call takes is in *How it works* above. On Twilio this is not an Elastic SIP Trunk: the number's voice setting answers with TwiML that
 dials the SIP address, signing in with its username and password. Point your number at the
 printed SIP URI with the SIP username and password from `.env`. On Twilio that is a TwiML Bin
 with `<Dial><Sip>` (the command prints it), or the number's voice URL set to
