@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-19)
 
 - Phone calls on the Daily transport. `python agent.py phone-setup` saves a
   `DAILY_PHONE_TOKEN`; with it set, `start` and `dev` also answer a Twilio number whose voice
