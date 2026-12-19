@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-19)
 
 - Daily transport: `livekit_any_sfu.transports.daily.run_app(server)` serves an unchanged
   `AgentServer` in a Daily room. It creates a private room (or uses `DAILY_ROOM_URL`),
@@ -19,7 +19,7 @@
   DTMF, transfer or dial-out.
 - `CallRunner.run_call(..., caller=Caller(...))` sets who the job's remote participant is.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-18)
 
 First release.
 

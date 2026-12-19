@@ -20,4 +20,4 @@ __all__ = [
     "wait_for_end",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
