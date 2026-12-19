@@ -203,7 +203,9 @@ async def test_full_call(env):
     call_id = await start_call(client)
     assert sfu.renegotiated == 1
     await wait_for(lambda: call_id in jobs.sessions)
-    assert jobs.setups == 1
+    # setup_fnc ran before the job; LiveKit may already be warming the next process, so
+    # under load the count can be 2 by now
+    assert jobs.setups in (1, 2)
 
     # caller audio reaches the session's input
     await talk(sfu, call_id, 0.4)
