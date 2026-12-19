@@ -11,6 +11,11 @@ Inside the job, the entrypoint calls ``session.start(agent=..., room=ctx.room)``
 the wrapper points the session's audio at that call's transport and starts the session
 without a room. Every other call to ``start`` goes to LiveKit's original unchanged.
 
+A call can bring a caller (``Caller``): before the entrypoint runs, the fake room's one remote
+participant takes its identity, kind and attributes, so ``ctx.wait_for_participant()`` and
+``participant.attributes`` read as they do on LiveKit (a phone caller is kind SIP with
+``sip.phoneNumber``).
+
 Jobs run on LiveKit's thread executor, each with its own event loop, so the transport's
 audio classes hand PCM across loops (see ``PcmAudioInput`` / ``PcmAudioOutput``).
 
@@ -26,6 +31,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from livekit import rtc
 from livekit.agents import AgentServer, AgentSession, JobContext, get_job_context
 from livekit.agents.worker import JobExecutorType, ServerEnvOption
 
@@ -38,9 +44,20 @@ _ROOM_KWARGS = ("room", "room_options", "room_input_options", "room_output_optio
 
 
 @dataclass
+class Caller:
+    """Who is on the other end of a call, as the job's remote participant shows it."""
+
+    identity: str
+    name: str = ""
+    kind: int = rtc.ParticipantKind.PARTICIPANT_KIND_STANDARD
+    attributes: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
 class _Call:
     transport: Transport
     loop: asyncio.AbstractEventLoop  # the loop that owns the transport
+    caller: Caller | None = None
     started: asyncio.Event = field(default_factory=asyncio.Event)
     ended: asyncio.Event = field(default_factory=asyncio.Event)
     job: JobContext | None = None
@@ -71,6 +88,39 @@ def install_session_hook() -> None:
         return await original(self, *args, **kwargs)
 
     AgentSession.start = start  # type: ignore[method-assign]
+
+
+def _show_caller(ctx: JobContext, caller: Caller) -> None:
+    """Make the fake room's remote participant look like ``caller``."""
+    for p in list(ctx.room.remote_participants.values()):
+        p.identity = caller.identity
+        p.name = caller.name
+        p.kind = caller.kind
+        p.attributes = dict(caller.attributes)
+        p.metadata = ""
+
+
+def wrap_entrypoint(server: AgentServer) -> None:
+    """Wrap ``server``'s entrypoint once so a call's caller is in the room before it runs."""
+    entry = server._entrypoint_fnc
+    if entry is None or getattr(entry, "_any_sfu_wrapped", False):
+        return
+
+    @functools.wraps(entry)
+    async def entrypoint(ctx: JobContext) -> None:
+        call = _calls.get(ctx.job.room.name) if ctx.is_fake_job() else None
+        if call is not None and call.caller is not None:
+            _show_caller(ctx, call.caller)
+            logger.info(
+                "job %s: caller %s, attributes %s",
+                ctx.job.room.name,
+                call.caller.identity,
+                sorted(call.caller.attributes),
+            )
+        await entry(ctx)
+
+    entrypoint._any_sfu_wrapped = True  # type: ignore[attr-defined]
+    server._entrypoint_fnc = entrypoint
 
 
 def _bind(call: _Call, ctx: JobContext, session: AgentSession) -> None:
@@ -104,6 +154,7 @@ class CallRunner:
     async def start(self) -> None:
         """Start ``server`` without a LiveKit server. Returns once it accepts jobs."""
         install_session_hook()
+        wrap_entrypoint(self.server)
         # one event loop per job, in this process: the job reaches the call's sockets
         self.server._job_executor_type = JobExecutorType.THREAD
         # devmode keeps no warm job; keep one so a call doesn't wait for setup_fnc (VAD load)
@@ -119,12 +170,15 @@ class CallRunner:
             self._task.result()  # raises the server's startup error
             raise RuntimeError("agent server stopped while starting")
 
-    async def run_call(self, name: str, transport: Transport) -> None:
+    async def run_call(
+        self, name: str, transport: Transport, *, caller: Caller | None = None
+    ) -> None:
         """Run the entrypoint for one call and return when the call is over.
 
-        ``name`` must be unique among live calls; it becomes the job's room name.
+        ``name`` must be unique among live calls; it becomes the job's room name. ``caller``
+        sets who the job's remote participant is.
         """
-        call = _Call(transport, asyncio.get_running_loop())
+        call = _Call(transport, asyncio.get_running_loop(), caller)
         _calls[name] = call
         try:
             await self.server.simulate_job(name, fake_job=True, agent_identity=f"agent-{name}")
@@ -143,9 +197,11 @@ class CallRunner:
             _calls.pop(name, None)
             await transport.aclose()
 
-    def spawn_call(self, name: str, transport: Transport) -> asyncio.Task[None]:
+    def spawn_call(
+        self, name: str, transport: Transport, *, caller: Caller | None = None
+    ) -> asyncio.Task[None]:
         """``run_call`` as a task the runner keeps track of."""
-        task = asyncio.create_task(self.run_call(name, transport))
+        task = asyncio.create_task(self.run_call(name, transport, caller=caller))
         self._calls.add(task)
         task.add_done_callback(self._calls.discard)
         return task
