@@ -35,14 +35,14 @@ The same call with livekit-any-sfu on Cloudflare:
 
 ![A phone call on Cloudflare: Twilio Dial Sip to Cloudflare SIP dial-in, the caller is a track on the SFU, WebSocket adapters carry audio to livekit-any-sfu and the same LiveKit agent](https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/cloudflare-phone-call.png)
 
-</details>
-
 | Usual LiveKit setup | With livekit-any-sfu on Cloudflare |
 | --- | --- |
 | Twilio SIP trunk to LiveKit SIP | Twilio `<Dial><Sip>` to Cloudflare SIP dial-in |
 | Caller joins a LiveKit room | Caller is a track on Cloudflare Realtime SFU |
 | Your agent joins the room | Two WebSocket adapters stream audio to and from your agent |
 | `AgentSession`, plugins, tools | Same as before |
+
+</details>
 
 ## Transports
 
