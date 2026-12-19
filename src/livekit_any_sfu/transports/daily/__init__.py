@@ -2,7 +2,9 @@
 
 ``run_app(server)`` serves a LiveKit ``AgentServer`` in a Daily room: it creates a private
 room, joins it as the agent and prints a link to join. ``serve_room``, ``DailyBot`` and
-``DailyTransport`` are the lower-level pieces. Needs ``pip install "livekit-any-sfu[daily]"``.
+``DailyTransport`` are the lower-level pieces. With ``DAILY_PHONE_TOKEN`` set it also answers
+a Twilio number's calls, one Daily room per call (see ``phone``). Needs
+``pip install "livekit-any-sfu[daily]"``.
 """
 
 from .api import DailyError, DailyREST, Room

@@ -14,6 +14,7 @@ import re
 import shutil
 import sys
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from aiohttp import web
 
@@ -113,3 +114,20 @@ async def _drain(stream: asyncio.StreamReader) -> None:
     with contextlib.suppress(Exception):
         while await stream.readline():
             pass
+
+
+def update_env_file(path: Path, values: dict[str, str]) -> None:
+    """Set ``KEY=value`` lines in a .env file, keeping every other line. Created mode 600."""
+    lines = path.read_text().splitlines() if path.exists() else []
+    left = dict(values)
+    out = []
+    for line in lines:
+        key = line.split("=", 1)[0].strip().removeprefix("export ").strip()
+        if "=" in line and not line.lstrip().startswith("#") and key in left:
+            out.append(f"{key}={left.pop(key)}")
+        else:
+            out.append(line)
+    out += [f"{k}={v}" for k, v in left.items()]
+    if not path.exists():
+        path.touch(mode=0o600)
+    path.write_text("\n".join(out) + "\n")
