@@ -25,6 +25,7 @@ from livekit_any_sfu.runner import CallRunner
 from livekit_any_sfu.transports.daily.phone import (
     DIAL_PATH,
     REFER_PATH,
+    TRANSFER_DONE_PATH,
     VOICE_PATH,
     PhoneConfig,
     PhoneLine,
@@ -193,8 +194,19 @@ async def test_transfer_sends_a_sip_refer_and_twilio_dials_the_target(line):
             "ReferTransferTarget": "<sip:+15559990000@agent.example.com>",
         },
     )
-    assert "<Dial><Number>+15559990000</Number></Dial>" in await resp.text()
+    xml = await resp.text()
+    assert f'<Dial action="{PUBLIC}{TRANSFER_DONE_PATH}/{TOKEN}">' in xml
+    assert "<Number>+15559990000</Number>" in xml
     assert twilio.updated == []
+
+    # the target doesn't pick up: the caller is told, then the call ends
+    for status, said in (("no-answer", True), ("busy", True), ("completed", False)):
+        resp = await client.post(
+            f"{TRANSFER_DONE_PATH}/{TOKEN}",
+            data={"CallSid": "CAin0000000001", "DialCallStatus": status},
+        )
+        xml = await resp.text()
+        assert ("didn't answer" in xml) is said and "<Hangup/>" in xml
 
 
 async def test_transfer_through_ctx_api_sip(line):

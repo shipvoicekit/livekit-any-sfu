@@ -8,7 +8,8 @@
   on the call instead of doing nothing (as they do in a fake job).
   - Transfer: Daily sends a SIP REFER to Twilio; the `<Dial>` we answer with carries a
     `referUrl`, and Twilio dials the target (`+1...`, `tel:` or `sip:`) and Daily leaves. If
-    the REFER can't be sent, Twilio's REST API moves the call.
+    the REFER can't be sent, Twilio's REST API moves the call. If the target doesn't pick up,
+    the caller hears "Sorry, they didn't answer" before the call ends.
   - Hang-up (`ctx.delete_room()`, `EndCallTool`): the agent leaves, the room is deleted and,
     with Twilio credentials, the Twilio call is completed.
   - Digits out: Daily `send_dtmf` on the caller's session.

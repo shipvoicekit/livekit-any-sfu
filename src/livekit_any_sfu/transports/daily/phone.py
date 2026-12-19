@@ -68,6 +68,7 @@ logger = logging.getLogger("livekit_any_sfu.daily.phone")
 VOICE_PATH = "/daily/twilio/voice"
 REFER_PATH = "/daily/twilio/refer"
 DIAL_PATH = "/daily/twilio/dial"
+TRANSFER_DONE_PATH = "/daily/twilio/transfer-done"
 READY_TIMEOUT_S = 8.0  # Twilio waits 15 s for a voice URL to answer
 NO_SHOW_S = 60.0  # a room nobody dialed into is deleted after this
 ROOM_TTL_S = 3600  # the longest phone call, unless DAILY_PHONE_MAX_CALL_S says otherwise
@@ -194,13 +195,22 @@ def transfer_target(to: str) -> str:
     raise ValueError(f"transfer target must be +<country><number>, tel: or sip:, not {to!r}")
 
 
-def transfer_twiml(target: str) -> str:
-    """TwiML that connects the call to ``target`` (a number or a SIP URI)."""
+def transfer_twiml(target: str, action_url: str = "") -> str:
+    """TwiML that connects the call to ``target`` (a number or a SIP URI). With
+    ``action_url``, Twilio reports how the transfer went there when it ends."""
     noun = "Sip" if target.startswith("sip:") else "Number"
+    action = f' action="{escape(action_url)}"' if action_url else ""
     return (
-        '<?xml version="1.0" encoding="UTF-8"?><Response><Dial>'
+        f'<?xml version="1.0" encoding="UTF-8"?><Response><Dial{action}>'
         f"<{noun}>{escape(target)}</{noun}></Dial></Response>"
     )
+
+
+_NOT_ANSWERED = (
+    '<?xml version="1.0" encoding="UTF-8"?><Response>'
+    "<Say>Sorry, they didn't answer. Please call again later.</Say><Hangup/></Response>"
+)
+_DONE = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
 
 
 def refer_target(refer_to: str) -> str:
@@ -290,11 +300,16 @@ class PhoneLine:
             web.post(VOICE_PATH + "/{token}", self.voice),
             web.post(REFER_PATH + "/{token}", self.refer),
             web.post(DIAL_PATH + "/{token}", self.dial_request),
+            web.post(TRANSFER_DONE_PATH + "/{token}", self.transfer_done),
         ]
 
     @property
     def refer_url(self) -> str:
         return f"{self.public_url}{REFER_PATH}/{self.config.token}"
+
+    @property
+    def transfer_done_url(self) -> str:
+        return f"{self.public_url}{TRANSFER_DONE_PATH}/{self.config.token}"
 
     async def _twilio_params(self, request: web.Request) -> dict[str, str]:
         """Twilio's form, after checking the token and (with an auth token) the signature."""
@@ -491,7 +506,9 @@ class PhoneLine:
         if self.twilio is None or not call.sid:
             raise RuntimeError(f"transfer failed: {error}")
         logger.warning("phone %s: SIP REFER failed (%s); moving the call", call.sid[:12], error)
-        await self.twilio.update_call(call.sid, twiml=transfer_twiml(target))
+        await self.twilio.update_call(
+            call.sid, twiml=transfer_twiml(target, self.transfer_done_url)
+        )
         call.hangup.set()
 
     @property
@@ -522,7 +539,22 @@ class PhoneLine:
         logger.info(
             "phone %s: Twilio connects the caller to %s", params.get("CallSid", "")[:12], target
         )
-        return web.Response(text=transfer_twiml(target), content_type="text/xml")
+        body = transfer_twiml(target, self.transfer_done_url)
+        return web.Response(text=body, content_type="text/xml")
+
+    async def transfer_done(self, request: web.Request) -> web.Response:
+        """Twilio's ``<Dial action>`` after a transfer: if the target didn't pick up, tell
+        the caller before hanging up."""
+        params = await self._twilio_params(request)
+        status = params.get("DialCallStatus", "")
+        logger.info(
+            "phone %s: transfer ended: %s (%ss)",
+            params.get("CallSid", "")[:12],
+            status or "?",
+            params.get("DialCallDuration", "0"),
+        )
+        body = _DONE if status == "completed" else _NOT_ANSWERED
+        return web.Response(text=body, content_type="text/xml")
 
     async def hang_up(self, call: PhoneCall) -> None:
         """End the call: the agent leaves and the room goes, which ends the phone leg."""
