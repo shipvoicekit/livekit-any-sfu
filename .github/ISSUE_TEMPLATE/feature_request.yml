@@ -1,0 +1,20 @@
+name: Feature request
+description: Something you'd like the package to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The problem, not only the solution. What do you do today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: textarea
+    id: livekit
+    attributes:
+      label: How LiveKit does it
+      description: If LiveKit Agents already has an API for this, link it. We keep agent code the same.

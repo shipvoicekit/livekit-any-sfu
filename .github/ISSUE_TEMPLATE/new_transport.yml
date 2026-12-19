@@ -1,0 +1,28 @@
+name: New transport
+description: Propose support for another SFU or media server
+labels: [transport]
+body:
+  - type: input
+    id: sfu
+    attributes:
+      label: Which SFU or service
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: How audio gets in and out
+      description: WebSocket, WebRTC client SDK, WHIP/WHEP, SIP... and the audio format.
+    validations:
+      required: true
+  - type: textarea
+    id: calls
+    attributes:
+      label: How a call starts and ends
+      description: Webhooks, rooms, tokens. Links to their docs help.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I'd like to build it

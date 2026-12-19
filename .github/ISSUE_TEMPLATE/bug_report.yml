@@ -1,0 +1,36 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options: [Cloudflare (browser), Cloudflare (phone), Daily (browser), Daily (phone), Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: "Output of: pip show livekit-any-sfu livekit-agents | grep -E 'Name|Version'"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest agent code and commands that show it.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove API keys, phone tokens and phone numbers first.
+      render: text

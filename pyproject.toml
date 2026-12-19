@@ -46,6 +46,8 @@ daily = ["daily-python==0.40.0"]
 
 [project.urls]
 Homepage = "https://github.com/shipvoicekit/livekit-any-sfu"
+Documentation = "https://github.com/shipvoicekit/livekit-any-sfu#readme"
+Discussions = "https://github.com/shipvoicekit/livekit-any-sfu/discussions"
 Repository = "https://github.com/shipvoicekit/livekit-any-sfu"
 Issues = "https://github.com/shipvoicekit/livekit-any-sfu/issues"
 Changelog = "https://github.com/shipvoicekit/livekit-any-sfu/blob/main/CHANGELOG.md"
