@@ -18,6 +18,13 @@ and ``participant.attributes`` read as they do on LiveKit (a phone caller is kin
 ``sip.phoneNumber``). The room's events work too: ``CallRunner.send_dtmf`` makes it emit
 ``sip_dtmf_received``.
 
+A phone call can also bring a ``CallControl``: then the job's own phone controls act on that
+call instead of doing nothing, as they do in a fake job. ``ctx.transfer_sip_participant``,
+``ctx.add_sip_participant``, ``ctx.delete_room``, ``ctx.api.sip`` / ``ctx.api.room`` and
+``ctx.room.local_participant.publish_dtmf`` go to the call's control, so LiveKit's own
+transfer, outbound and hang-up code runs unchanged. A call can also set the job's metadata
+(``ctx.job.metadata``), as a LiveKit dispatch does.
+
 Jobs run on LiveKit's thread executor, each with its own event loop, so the transport's
 audio classes hand PCM across loops (see ``PcmAudioInput`` / ``PcmAudioOutput``).
 
@@ -31,9 +38,9 @@ import contextlib
 import functools
 import logging
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
-from livekit import rtc
+from livekit import api, rtc
 from livekit.agents import AgentServer, AgentSession, JobContext, get_job_context
 from livekit.agents.ipc.mock_room import create_mock_room
 from livekit.agents.worker import JobExecutorType, ServerEnvOption
@@ -56,11 +63,30 @@ class Caller:
     attributes: dict[str, str] = field(default_factory=dict)
 
 
+class CallControl(Protocol):
+    """A phone call's controls, run on the loop that owns the call's transport."""
+
+    async def transfer(self, to: str) -> None:
+        """Hand the caller to ``to`` (``+15551234567``, ``tel:+1...`` or ``sip:...``)."""
+
+    async def hangup(self) -> None:
+        """End the call for everyone."""
+
+    async def send_dtmf(self, digits: str) -> None:
+        """Play keypad digits to the caller."""
+
+    async def sip_participant(self, call_to: str) -> str:
+        """The job asked for a phone participant ``call_to`` (``add_sip_participant``):
+        return the call's id once that person is on the call, or raise."""
+
+
 @dataclass
 class _Call:
     transport: Transport
     loop: asyncio.AbstractEventLoop  # the loop that owns the transport
     caller: Caller | None = None
+    metadata: str = ""
+    control: CallControl | None = None
     started: asyncio.Event = field(default_factory=asyncio.Event)
     ended: asyncio.Event = field(default_factory=asyncio.Event)
     job: JobContext | None = None
@@ -137,6 +163,10 @@ def wrap_entrypoint(server: AgentServer) -> None:
         call = _calls.get(ctx.job.room.name) if ctx.is_fake_job() else None
         if call is not None:
             ctx._room = _own_room(ctx.job.room.name, call.caller)
+            if call.metadata:
+                ctx.job.metadata = call.metadata
+            if call.control is not None:
+                _PhoneControls(ctx, call).install()
         if call is not None and call.caller is not None:
             logger.info(
                 "job %s: caller %s, attributes %s",
@@ -148,6 +178,143 @@ def wrap_entrypoint(server: AgentServer) -> None:
 
     entrypoint._any_sfu_wrapped = True  # type: ignore[attr-defined]
     server._entrypoint_fnc = entrypoint
+
+
+class _PhoneControls:
+    """A job's phone controls, acting on its call's ``CallControl`` (see the module doc).
+
+    They run on the job's loop and hand each request to the call's loop.
+    """
+
+    def __init__(self, ctx: JobContext, call: _Call) -> None:
+        self.ctx, self.call = ctx, call
+        assert call.control is not None
+        self.control: CallControl = call.control
+
+    def install(self) -> None:
+        ctx = self.ctx
+        ctx.transfer_sip_participant = self.transfer_sip_participant  # type: ignore[method-assign]
+        ctx.add_sip_participant = self.add_sip_participant  # type: ignore[method-assign]
+        ctx.delete_room = self.delete_room  # type: ignore[method-assign]
+        ctx.__dict__["api"] = _PhoneAPI(self)  # ``JobContext.api`` is a cached property
+        ctx.room.local_participant.publish_dtmf = self.publish_dtmf
+
+    async def _run(self, fn: Any, *args: Any) -> Any:
+        """Run ``fn(*args)`` on the call's loop; a refusal comes back as LiveKit's error."""
+        fut = asyncio.run_coroutine_threadsafe(fn(*args), self.call.loop)
+        try:
+            return await asyncio.wrap_future(fut)
+        except (ValueError, PermissionError, RuntimeError) as e:
+            raise api.TwirpError("failed_precondition", str(e), status=412) from e
+
+    # -- what the job calls ----------------------------------------------------------
+
+    async def transfer(self, identity: str, to: str) -> None:
+        logger.info("job %s: transfer %s to %s", self.ctx.job.room.name, identity, to)
+        await self._run(self.control.transfer, to)
+
+    async def dial(self, call_to: str, identity: str, name: str, wait: bool) -> Any:
+        call_id = await self._run(self.control.sip_participant, call_to)
+        p = next(iter(self.ctx.room.remote_participants.values()), None)
+        if p is not None and identity:
+            p.identity = identity
+            if name:
+                p.name = name
+        return api.SIPParticipantInfo(
+            participant_id=getattr(p, "sid", "") or "",
+            participant_identity=identity or getattr(p, "identity", ""),
+            room_name=self.ctx.job.room.name,
+            sip_call_id=call_id,
+        )
+
+    async def hangup(self) -> None:
+        logger.info("job %s: hang up", self.ctx.job.room.name)
+        await self._run(self.control.hangup)
+
+    def transfer_sip_participant(
+        self, participant: Any, transfer_to: str, play_dialtone: bool = False
+    ) -> asyncio.Future[Any]:
+        identity = participant if isinstance(participant, str) else participant.identity
+        return asyncio.ensure_future(self._transfer_info(identity, transfer_to))
+
+    async def _transfer_info(self, identity: str, to: str) -> Any:
+        await self.transfer(identity, to)
+        return api.SIPParticipantInfo()
+
+    def add_sip_participant(
+        self,
+        *,
+        call_to: str,
+        trunk_id: str = "",
+        participant_identity: str = "",
+        participant_name: Any = "",
+    ) -> asyncio.Future[Any]:
+        name = participant_name if isinstance(participant_name, str) else ""
+        return asyncio.ensure_future(self.dial(call_to, participant_identity, name, True))
+
+    def delete_room(self, room_name: str | None = None) -> asyncio.Future[Any]:
+        return asyncio.ensure_future(self._delete())
+
+    async def _delete(self) -> Any:
+        await self.hangup()
+        return api.DeleteRoomResponse()
+
+    async def publish_dtmf(self, *, code: int = 0, digit: str = "") -> None:
+        await self._run(self.control.send_dtmf, digit)
+
+
+class _PhoneAPI:
+    """``ctx.api`` for a phone call: the ``sip`` and ``room`` calls a phone agent makes."""
+
+    def __init__(self, controls: _PhoneControls) -> None:
+        self.sip = _PhoneSIP(controls)
+        self.room = _PhoneRoom(controls)
+
+    def __getattr__(self, name: str) -> Any:
+        raise AttributeError(
+            f"ctx.api.{name} is not available on this transport; ctx.api.sip "
+            "(create_sip_participant, transfer_sip_participant) and ctx.api.room "
+            "(delete_room, remove_participant) are"
+        )
+
+    async def aclose(self) -> None:
+        pass
+
+    async def __aenter__(self) -> _PhoneAPI:
+        return self
+
+    async def __aexit__(self, *_: Any) -> None:
+        pass
+
+
+class _PhoneSIP:
+    def __init__(self, controls: _PhoneControls) -> None:
+        self._c = controls
+
+    async def create_sip_participant(self, create: Any, **_: Any) -> Any:
+        return await self._c.dial(
+            create.sip_call_to,
+            create.participant_identity,
+            create.participant_name,
+            create.wait_until_answered,
+        )
+
+    async def transfer_sip_participant(self, transfer: Any, **_: Any) -> Any:
+        await self._c.transfer(transfer.participant_identity, transfer.transfer_to)
+        return api.SIPParticipantInfo()
+
+
+class _PhoneRoom:
+    def __init__(self, controls: _PhoneControls) -> None:
+        self._c = controls
+
+    async def delete_room(self, delete: Any = None, **_: Any) -> Any:
+        await self._c.hangup()
+        return api.DeleteRoomResponse()
+
+    async def remove_participant(self, remove: Any = None, **_: Any) -> Any:
+        await self._c.hangup()
+        return api.RemoveParticipantResponse()
 
 
 def _bind(call: _Call, ctx: JobContext, session: AgentSession) -> None:
@@ -198,14 +365,21 @@ class CallRunner:
             raise RuntimeError("agent server stopped while starting")
 
     async def run_call(
-        self, name: str, transport: Transport, *, caller: Caller | None = None
+        self,
+        name: str,
+        transport: Transport,
+        *,
+        caller: Caller | None = None,
+        metadata: str = "",
+        control: CallControl | None = None,
     ) -> None:
         """Run the entrypoint for one call and return when the call is over.
 
         ``name`` must be unique among live calls; it becomes the job's room name. ``caller``
-        sets who the job's remote participant is.
+        sets who the job's remote participant is, ``metadata`` the job's metadata, and
+        ``control`` what the job's phone controls act on.
         """
-        call = _Call(transport, asyncio.get_running_loop(), caller)
+        call = _Call(transport, asyncio.get_running_loop(), caller, metadata, control)
         _calls[name] = call
         try:
             await self.server.simulate_job(name, fake_job=True, agent_identity=f"agent-{name}")
@@ -250,10 +424,18 @@ class CallRunner:
         return True
 
     def spawn_call(
-        self, name: str, transport: Transport, *, caller: Caller | None = None
+        self,
+        name: str,
+        transport: Transport,
+        *,
+        caller: Caller | None = None,
+        metadata: str = "",
+        control: CallControl | None = None,
     ) -> asyncio.Task[None]:
         """``run_call`` as a task the runner keeps track of."""
-        task = asyncio.create_task(self.run_call(name, transport, caller=caller))
+        task = asyncio.create_task(
+            self.run_call(name, transport, caller=caller, metadata=metadata, control=control)
+        )
         self._calls.add(task)
         task.add_done_callback(self._calls.discard)
         return task

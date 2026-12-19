@@ -103,7 +103,7 @@ person at a time. Phone calls each get a room of their own (see *Phone calls*).
 | Browser calls | yes | yes | yes |
 | Phone in | LiveKit SIP and Phone Numbers | Cloudflare SIP dial-in (beta) through `phone-setup` | your Twilio number through `phone-setup` (Daily SIP dial-in) |
 | DTMF | yes | not yet (Cloudflare SIP is inbound only) | yes, as `sip_dtmf_received` |
-| Phone out, transfer | yes | not yet | Daily supports them; not in this package yet |
+| Phone out, transfer | yes | not yet | yes, through your Twilio number (`dial`, SIP REFER) |
 | Public URL for the agent | no | yes (a cloudflared tunnel if `PUBLIC_URL` is unset) | only for phone calls |
 | Media price | $0.0005 per participant minute (Ship plan) | $0.05 per GB sent to clients | $0.00099 per participant minute, audio only |
 | Free each month | 5,000 WebRTC minutes (Build plan) | 1,000 GB | 10,000 participant minutes |
@@ -160,9 +160,32 @@ def on_dtmf(ev: rtc.SipDTMF):
     print("caller pressed", ev.digit)
 ```
 
+LiveKit's own phone code works on these calls, so its outbound and transfer examples run
+unchanged:
+
+| In your agent | What happens |
+| --- | --- |
+| `ctx.transfer_sip_participant(p, "+1...")` (or `sip:...`) | Daily sends a SIP REFER, Twilio dials the target, the agent leaves |
+| `ctx.delete_room()`, `EndCallTool` | the call ends and its room is deleted |
+| `ctx.room.local_participant.publish_dtmf(...)` | the caller hears the keypad tones |
+| `ctx.api.sip.create_sip_participant(...)` | on a call you placed, returns once they answered |
+
+To call someone, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (or `TWILIO_API_KEY` and
+`TWILIO_API_SECRET`) and `TWILIO_PHONE_NUMBER`, then, while the agent runs:
+
+```sh
+python agent.py dial +15551234567   # or POST /daily/twilio/dial/<DAILY_PHONE_TOKEN>
+```
+
+The agent waits in a fresh room, Twilio rings the number, and the job starts when they answer,
+with `ctx.job.metadata` set to `{"phone_number": "+15551234567"}`. `DAILY_PHONE_ALLOW`
+(`+1,+44`) limits who can be called or transferred to, and `DAILY_PHONE_MAX_CALL_S` caps a
+call. [`examples/daily/phone_agent.py`](examples/daily/phone_agent.py) has all of it.
+
 In our tests (a Twilio number, OpenAI STT, LLM and TTS), callers heard the agent answer in
-about 2.5 s (p50), and two calls at once worked. Daily bills its SIP minutes (about $0.003 to
-$0.02 a minute), on top of Twilio's. Calling out and transfers aren't in the package yet.
+about 2 to 2.5 s (p50), two calls at once worked, and a transferred caller reached the new
+number in about 2 s. Daily bills its SIP minutes (about $0.003 to $0.02 a minute), on top of
+Twilio's; a transfer may add a one-time Daily SIP REFER fee.
 </details>
 
 ## Good to know

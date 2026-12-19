@@ -86,3 +86,24 @@ def test_entrypoint_and_mock_room_for_callers():
     p.kind = rtc.ParticipantKind.PARTICIPANT_KIND_SIP
     p.attributes = {"sip.phoneNumber": "+1"}
     assert p.attributes["sip.phoneNumber"] == "+1"
+
+
+def test_job_phone_controls_can_be_replaced_per_job():
+    # runner._PhoneControls sets these on the job's context; in a fake job they do nothing
+    import functools
+
+    from livekit.agents import JobContext
+
+    assert isinstance(inspect.getattr_static(JobContext, "api"), functools.cached_property)
+    for name, arg in (
+        ("transfer_sip_participant", "transfer_to"),
+        ("add_sip_participant", "call_to"),
+        ("delete_room", "room_name"),
+    ):
+        fn = getattr(JobContext, name)
+        assert arg in inspect.signature(fn).parameters
+        assert "is_fake_job()" in inspect.getsource(fn)
+    # EndCallTool hangs up through the job's delete_room
+    from livekit.agents.beta.tools import end_call
+
+    assert "job_ctx.delete_room()" in inspect.getsource(end_call)

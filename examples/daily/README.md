@@ -21,3 +21,14 @@ No public URL is needed: the agent connects out to Daily. The room expires after
 
 The server logs each call's stats when it ends: the agent's per-turn latency and the audio
 from Daily in each direction.
+
+## Phone
+
+[`phone_agent.py`](phone_agent.py) answers and places calls on your Twilio number, transfers
+callers to `TRANSFER_TO` and hangs up, with LiveKit's own phone code:
+
+```sh
+uv run phone_agent.py phone-setup            # once: DAILY_PHONE_TOKEN and the voice URL
+uv run phone_agent.py start
+uv run phone_agent.py dial +15551234567      # in another terminal: call someone
+```

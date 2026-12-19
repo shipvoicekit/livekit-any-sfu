@@ -147,7 +147,9 @@ async def _start_phone(
                 "cloudflared and a quick tunnel starts for you."
             )
         url, stop_tunnel = await quick_tunnel(port)
-    line = PhoneLine(runner=runner, rest=rest, config=phone, public_url=url)
+    line = PhoneLine(
+        runner=runner, rest=rest, config=phone, public_url=url, twilio=phone.twilio_rest()
+    )
     app.add_routes(line.routes())
     await site.setup()
     await web.TCPSite(site, "0.0.0.0", port).start()
@@ -156,6 +158,12 @@ async def _start_phone(
         url,
         _phone.VOICE_PATH,
     )
+    if line.twilio is not None and phone.twilio_phone_number:
+        logger.info(
+            "phone: calling out from %s (python %s dial +1...)",
+            phone.twilio_phone_number,
+            os.path.basename(sys.argv[0]),
+        )
     return line, site, stop_tunnel
 
 
@@ -189,6 +197,8 @@ def run_app(
     if args and args[0] == "phone-setup":
         _phone.phone_setup(env_path=Path(".env"), public_url=public_url)
         return
+    if args and args[0] == "dial":
+        raise SystemExit(_dial(args[1:], port))
     daily = sdk()
     api_key = api_key or os.environ.get("DAILY_API_KEY", "")
     room_url = room_url if room_url is not None else os.environ.get("DAILY_ROOM_URL", "")
@@ -228,13 +238,56 @@ def run_app(
         daily.Daily.deinit()
 
 
-_HELP = """usage: python {prog} [start | dev | phone-setup] [--keep-room]
+def _dial(args: list[str], port: int) -> int:
+    """``dial +1... [--metadata JSON]``: ask the running server (``start`` or ``dev``) to
+    place a call. Returns the exit code."""
+    import urllib.error
+    import urllib.request
+
+    token = os.environ.get("DAILY_PHONE_TOKEN", "")
+    meta_raw = None
+    if "--metadata" in args:
+        i = args.index("--metadata")
+        meta_raw = args[i + 1] if i + 1 < len(args) else ""
+        args = args[:i] + args[i + 2 :]
+    numbers = [a for a in args if not a.startswith("--")]
+    if not token or not numbers:
+        print("usage: dial +15551234567 [--metadata '{...}'] (needs DAILY_PHONE_TOKEN)")
+        return 2
+    body: dict = {"phone_number": numbers[0]}
+    if meta_raw:
+        try:
+            body["metadata"] = json.loads(meta_raw)
+        except ValueError:
+            body["metadata"] = meta_raw
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}{_phone.DIAL_PATH}/{token}",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            out = json.load(resp)
+    except urllib.error.HTTPError as e:
+        print(f"not placed: {json.loads(e.read() or b'{}').get('error', e.reason)}")
+        return 1
+    except OSError as e:
+        print(f"no agent server on port {port} (run start or dev first): {e}")
+        return 1
+    print(f"ringing {out['to']}: call {out['call_sid']}, room {out['room']}")
+    return 0
+
+
+_HELP = """usage: python {prog} [start | dev | phone-setup | dial +1...] [--keep-room]
 
 Serves your LiveKit Agents entrypoint in a Daily room. Open the printed link in a browser.
 
   start, dev    create a private room, join it as the agent, print a link to join; with
                 DAILY_PHONE_TOKEN set, also answer phone calls from a Twilio number
   phone-setup   save DAILY_PHONE_TOKEN to .env and print the Twilio voice URL
+  dial +1...    ask the running agent to call this number (--metadata JSON sets the
+                job's metadata; default {{"phone_number": ...}})
   --keep-room   don't delete the room on exit
 
 environment:
@@ -244,6 +297,10 @@ environment:
                    Daily removes the agent and the program exits
   DAILY_PHONE_TOKEN  turns on phone calls; part of the Twilio voice URL
   TWILIO_AUTH_TOKEN  if set, Twilio's request signature is checked
+  TWILIO_ACCOUNT_SID, TWILIO_PHONE_NUMBER  calling out (with TWILIO_AUTH_TOKEN, or
+                   TWILIO_API_KEY and TWILIO_API_SECRET)
+  DAILY_PHONE_ALLOW  number prefixes calls and transfers may go to, e.g. +1,+44
+  DAILY_PHONE_MAX_CALL_S  the longest phone call in seconds (default 3600)
   PUBLIC_URL       https URL Twilio reaches this server at (default: a cloudflared quick
                    tunnel, whose URL changes on every start)
   PORT             port for the voice URL (default 8080)

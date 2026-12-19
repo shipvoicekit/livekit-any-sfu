@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Daily phone calls: transfer, hang-up, keypad digits out and calling out, with LiveKit's own
+  agent code. On a phone call the job's `transfer_sip_participant`, `add_sip_participant`,
+  `delete_room`, `ctx.api.sip` / `ctx.api.room` and `local_participant.publish_dtmf` now act
+  on the call instead of doing nothing (as they do in a fake job).
+  - Transfer: Daily sends a SIP REFER to Twilio; the `<Dial>` we answer with carries a
+    `referUrl`, and Twilio dials the target (`+1...`, `tel:` or `sip:`) and Daily leaves. If
+    the REFER can't be sent, Twilio's REST API moves the call.
+  - Hang-up (`ctx.delete_room()`, `EndCallTool`): the agent leaves, the room is deleted and,
+    with Twilio credentials, the Twilio call is completed.
+  - Digits out: Daily `send_dtmf` on the caller's session.
+  - Calling out: `python agent.py dial +1...` (or `POST /daily/twilio/dial/<token>`) prepares
+    a room, then rings the number from `TWILIO_PHONE_NUMBER` through Twilio's REST API. The job
+    starts when they answer, with `ctx.job.metadata` `{"phone_number": ...}`, and
+    `create_sip_participant` for that number returns the answered call.
+  - `DAILY_PHONE_ALLOW` limits the numbers called and transferred to; `DAILY_PHONE_MAX_CALL_S`
+    caps a call.
+  - New example: `examples/daily/phone_agent.py`.
+
 ## 0.3.0 (2026-12-19)
 
 - Phone calls on the Daily transport. `python agent.py phone-setup` saves a
