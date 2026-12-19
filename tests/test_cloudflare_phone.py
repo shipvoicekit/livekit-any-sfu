@@ -470,6 +470,7 @@ async def test_phone_setup_creates_and_never_prints_secrets(tmp_path):
         assert key in text
     out = "\n".join(printed)
     assert "sips:unew@sip.rtc.live.cloudflare.com" in out
+    assert printed[0] == "Cloudflare SIP dial-in: created cfg-new"
     for secret in (PASSWORD, saved["CF_SIP_SIGNING_SECRET"], saved["CF_SIP_TWIML_TOKEN"]):
         assert secret not in out
 

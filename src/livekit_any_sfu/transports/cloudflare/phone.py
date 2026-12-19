@@ -511,21 +511,21 @@ async def phone_setup(
         except CloudflareError as e:
             if getattr(e, "status", 0) != 404:
                 raise
-            out(f"CF_SIP_CONFIG_ID {known} no longer exists; creating a new SIP address")
+            out(f"Cloudflare SIP dial-in: {known} no longer exists; creating a new address")
     if cfg is None:
         signing = secrets.token_hex(32)
         cfg = await sfu.sip_create_config(name, webhook, signing)
         saved |= {"CF_SIP_SIGNING_SECRET": signing, "CF_SIP_PASSWORD": cfg["password"]}
-        out(f"created SIP address {cfg['id']}")
+        out(f"Cloudflare SIP dial-in: created {cfg['id']}")
     else:
-        out(f"reusing SIP address {cfg['id']}")
+        out(f"Cloudflare SIP dial-in: reusing {cfg['id']}")
         if not env.get("CF_SIP_SIGNING_SECRET"):
             signing = secrets.token_hex(32)  # Cloudflare never returns the old one
             await sfu.sip_update_webhook(cfg["id"], webhook, signing)
             saved["CF_SIP_SIGNING_SECRET"] = signing
         if rotate or not env.get("CF_SIP_PASSWORD"):
             saved["CF_SIP_PASSWORD"] = (await sfu.sip_rotate_credentials(cfg["id"]))["password"]
-            out("new SIP password (the old one stops working)")
+            out("Cloudflare SIP dial-in: new SIP password (the old one stops working)")
     if not env.get("CF_SIP_TWIML_TOKEN"):
         saved["CF_SIP_TWIML_TOKEN"] = secrets.token_urlsafe(24)
     saved |= {

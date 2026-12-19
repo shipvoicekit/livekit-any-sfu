@@ -75,7 +75,7 @@ Twilio, Telnyx or another provider sends its calls to a Cloudflare SIP address, 
 server that answers browser calls answers them. Your `agent.py` stays the same.
 
 ```sh
-python agent.py phone-setup   # creates the SIP address, saves CF_SIP_* to .env, prints the SIP URI
+python agent.py phone-setup   # creates the SIP dial-in address, saves CF_SIP_* to .env, prints the SIP URI
 python agent.py start         # browser calls and phone calls
 ```
 
