@@ -20,3 +20,18 @@ to an https URL that reaches port 8080.
 
 The page shows live call stats: the browser's WebRTC numbers, the agent's per-turn latency,
 and the audio from the SFU in each direction. The server logs the same stats when a call ends.
+
+## Phone calls (beta)
+
+The same `agent.py` answers phone calls through Cloudflare's SIP dial-in:
+
+```sh
+uv run agent.py phone-setup   # SIP address -> .env (CF_SIP_*), prints the SIP URI
+uv run agent.py start
+```
+
+Send your number's calls to the SIP URI with `CF_SIP_USERNAME` and `CF_SIP_PASSWORD`. On
+Twilio, use the TwiML Bin that `phone-setup` prints, or set the number's voice URL to
+`<PUBLIC_URL>/sip/twiml/<CF_SIP_TWIML_TOKEN>` (with a quick tunnel the URL changes on every
+start; the server logs it). The caller's number is the SIP participant's `sip.phoneNumber`
+attribute. Inbound only: no DTMF, no transfer, no dial-out.

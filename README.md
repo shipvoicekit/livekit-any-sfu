@@ -67,6 +67,33 @@ Cloudflare has to reach your machine over https. Set `PUBLIC_URL`, or install
 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
 and a quick tunnel opens for you.
 
+## Phone calls
+
+A transport can take phone calls too. On Cloudflare Realtime SFU this uses its
+[SIP dial-in](https://developers.cloudflare.com/realtime/sfu/features/sip/) (beta): a number at
+Twilio, Telnyx or another provider sends its calls to a Cloudflare SIP address, and the same
+server that answers browser calls answers them. Your `agent.py` stays the same.
+
+```sh
+python agent.py phone-setup   # creates the SIP address, saves CF_SIP_* to .env, prints the SIP URI
+python agent.py start         # browser calls and phone calls
+```
+
+Point your number at the printed SIP URI with the SIP username and password from `.env`. On
+Twilio that is a TwiML Bin with `<Dial><Sip>` (the command prints it), or the number's voice
+URL set to `<PUBLIC_URL>/sip/twiml/<CF_SIP_TWIML_TOKEN>`. Each call runs your entrypoint once.
+The caller shows up as a participant of kind SIP with the `sip.phoneNumber` attribute, as on
+LiveKit SIP; with the voice URL, `sip.trunkPhoneNumber` is the number dialed. The server
+points the SIP address's webhook at its own URL on every start, so a quick tunnel works.
+
+Limits of the beta: inbound calls only, no DTMF keypad digits, no transfer, no dial-out, and
+an SFU update can drop a live call. Caller audio is 8 kHz G.711; the transport decodes it and
+detects A-law or mu-law.
+
+Measured with a robot caller over Twilio (4 calls, 20 turns, OpenAI STT, LLM and TTS): every
+turn answered, 3.1 s p50 from the end of the caller's line to the agent's voice as heard on
+the phone, and 5.8 to 7.8 s from dialing to the greeting.
+
 <details>
 <summary><b>Cloudflare Realtime SFU transport: how it works and what we measured</b></summary>
 
@@ -187,8 +214,9 @@ livekit_any_sfu/
 
 - Dispatch across machines: calls run as jobs in this process.
 - Room features: `room_options` (such as noise cancellation), data and text streams, RPC,
-  participant attributes. They are ignored on a call, without an error.
-- `livekit-sip`: telephony needs its own path.
+  setting participant attributes. They are ignored on a call, without an error.
+- LiveKit SIP features beyond answering: dial-out, transfer and DTMF. Phone calls on the
+  Cloudflare transport are inbound only.
 </details>
 
 <details>
