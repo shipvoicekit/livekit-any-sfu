@@ -134,17 +134,15 @@ class CloudflareAdapters:
 
         Returns once both adapters exist; ``transport.agent_track`` is the track to pull.
         """
-        t = CloudflareTransport(self.sfu, keepalive=self.keepalive)
-        self.transports[t.id] = t
-        t._watch = asyncio.create_task(self._forget_when_closed(t))
+        t = self.track(CloudflareTransport(self.sfu, keepalive=self.keepalive))
         name = agent_track_name or f"agent-{t.id}"
         try:
             # agent speech -> SFU. The SFU dials our endpoint during this request.
-            ingest_id, agent_session = await self.sfu.adapter_ingest(name, self._endpoint(t, "out"))
+            ingest_id, agent_session = await self.sfu.adapter_ingest(name, self.endpoint(t, "out"))
             t.adapters.append(ingest_id)
             # caller audio -> agent
             egress_id = await self.sfu.adapter_egress(
-                session_id, track_name, self._endpoint(t, "in")
+                session_id, track_name, self.endpoint(t, "in")
             )
             t.adapters.append(egress_id)
         except CloudflareError:
@@ -153,15 +151,24 @@ class CloudflareAdapters:
         t.agent_track = {"location": "remote", "sessionId": agent_session, "trackName": name}
         return t
 
+    def track(self, t: CloudflareTransport) -> CloudflareTransport:
+        """Serve ``t``'s adapter endpoints until it closes (``connect`` does this itself)."""
+        self.transports[t.id] = t
+        t._watch = asyncio.create_task(self._forget_when_closed(t))
+        return t
+
+    def endpoint(self, t: CloudflareTransport, direction: str) -> str:
+        """The ``wss://`` URL an adapter dials: ``"in"`` caller audio, ``"out"`` agent audio.
+
+        It holds the call's token, a secret: never log it (keep aiohttp's access log off).
+        """
+        return f"{self.public_ws}{self.path}/{t.id}/{direction}?t={t.token}"
+
     async def close_all(self) -> None:
         for t in list(self.transports.values()):
             await t.aclose()
 
     # -- internals ---------------------------------------------------------------------
-
-    def _endpoint(self, t: CloudflareTransport, direction: str) -> str:
-        # the token is a secret: never log these URLs (keep aiohttp's access log off)
-        return f"{self.public_ws}{self.path}/{t.id}/{direction}?t={t.token}"
 
     async def _forget_when_closed(self, t: CloudflareTransport) -> None:
         await t.closed.wait()

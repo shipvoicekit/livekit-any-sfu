@@ -60,3 +60,19 @@ def test_hook_is_installed_once():
     runner.install_session_hook()
     assert AgentSession.start is first
     assert first.__wrapped__ is runner._original_start
+
+
+def test_entrypoint_and_mock_room_for_callers():
+    # runner.wrap_entrypoint swaps the registered entrypoint before the server runs
+    assert "self._entrypoint_fnc = f" in inspect.getsource(AgentServer.rtc_session)
+    assert "job_entrypoint_fnc=self._entrypoint_fnc" in inspect.getsource(AgentServer.run)
+    # the fake room has one active remote participant whose fields we can set
+    from livekit import rtc
+    from livekit.agents.ipc.mock_room import create_mock_room
+
+    room = create_mock_room()
+    (p,) = room.remote_participants.values()
+    assert p.state == rtc.ParticipantState.PARTICIPANT_STATE_ACTIVE
+    p.kind = rtc.ParticipantKind.PARTICIPANT_KIND_SIP
+    p.attributes = {"sip.phoneNumber": "+1"}
+    assert p.attributes["sip.phoneNumber"] == "+1"

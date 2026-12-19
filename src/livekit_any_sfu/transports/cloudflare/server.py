@@ -19,6 +19,10 @@ Each browser call runs the entrypoint once (see ``livekit_any_sfu.runner``). The
 serves a test page at ``/``, the HTTP API a browser uses to publish its mic and hear the
 agent, and the WebSocket endpoints Cloudflare's adapters dial.
 
+Phone calls: ``python agent.py phone-setup`` creates a Cloudflare SIP dial-in address and
+saves it to .env. From then on the same server answers calls to it too, each running the
+entrypoint once, with the caller as a SIP participant (see ``phone``).
+
 HTTP API (JSON):
 
 - ``POST /api/publish {sdp, mid}`` -> ``{sessionId, answer}``: publish the browser's mic
@@ -27,15 +31,20 @@ HTTP API (JSON):
 - ``POST /api/answer {callId, sdp}``: send that answer; the entrypoint runs now.
 - ``GET /api/stats?callId=`` -> live call stats.
 - ``POST /api/hangup {callId}``: end the call.
+
+With phone calls on: ``POST /sip/webhook`` (Cloudflare's signed SIP events),
+``/sip/twiml/<token>`` (optional Twilio voice URL) and ``GET /api/phone`` (live call stats).
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import sys
 from importlib import resources
+from pathlib import Path
 
 import aiohttp
 from aiohttp import web
@@ -43,7 +52,9 @@ from livekit.agents import AgentServer
 
 from ...runner import CallRunner
 from ...serve import serve
+from . import phone as _phone
 from .api import CloudflareError, RealtimeSFU
+from .phone import PhoneConfig, PhoneLine
 from .transport import CloudflareAdapters, CloudflareTransport
 
 logger = logging.getLogger("livekit_any_sfu.cloudflare")
@@ -68,28 +79,55 @@ def run_app(
     CF_APP_SECRET, ``public_url`` PUBLIC_URL, ``port`` PORT (8080). Cloudflare dials this
     server, so it needs a public https URL; without one, a cloudflared quick tunnel is used
     if cloudflared is installed.
+
+    Commands: ``start`` or ``dev`` (or none) serve; ``phone-setup`` creates the SIP dial-in
+    address for phone calls and saves it to .env. With ``CF_SIP_CONFIG_ID`` and
+    ``CF_SIP_SIGNING_SECRET`` set, the server answers phone calls as well as browser calls.
     """
     app_id = app_id or os.environ.get("CF_APP_ID", "")
     app_secret = app_secret or os.environ.get("CF_APP_SECRET", "")
     port = port or int(os.environ.get("PORT", "8080"))
-    if len(sys.argv) <= 1 or sys.argv[1] not in ("-h", "--help", "help"):
+    public_url = public_url or os.environ.get("PUBLIC_URL", "")
+    command = sys.argv[1] if len(sys.argv) > 1 else "start"
+    if command not in ("-h", "--help", "help"):
         missing = [n for n, v in (("CF_APP_ID", app_id), ("CF_APP_SECRET", app_secret)) if not v]
         if missing:
             raise SystemExit(f"missing {', '.join(missing)} (Cloudflare Realtime SFU app)")
+    if command == "phone-setup":
+        if not logging.getLogger().handlers:
+            logging.basicConfig(level=logging.WARNING)
+        asyncio.run(_phone_setup(app_id, app_secret, public_url, rotate="--rotate" in sys.argv[2:]))
+        return
+    phone = PhoneConfig.from_env()
 
     async def make_app(url: str) -> web.Application:
         return create_app(
-            server, app_id=app_id, app_secret=app_secret, public_url=url, playground=playground
+            server,
+            app_id=app_id,
+            app_secret=app_secret,
+            public_url=url,
+            playground=playground,
+            phone=phone,
         )
 
     serve(
         make_app,
-        public_url=public_url or os.environ.get("PUBLIC_URL", ""),
+        public_url=public_url,
         host=host,
         port=port,
         tunnel=tunnel,
         help_text=_HELP,
     )
+
+
+async def _phone_setup(app_id: str, app_secret: str, public_url: str, *, rotate: bool) -> None:
+    async with aiohttp.ClientSession() as http:
+        await _phone.phone_setup(
+            RealtimeSFU(app_id, app_secret, http),
+            env_path=Path.cwd() / ".env",
+            public_url=public_url,
+            rotate=rotate,
+        )
 
 
 _STATE = web.AppKey("cloudflare_state", object)
@@ -104,6 +142,7 @@ class _State:
         self.http: aiohttp.ClientSession | None = None
         self.calls: dict[str, tuple[str, CloudflareTransport]] = {}  # id -> (browser, t)
         self.started: set[str] = set()
+        self.phone: PhoneLine | None = None
 
 
 def create_app(
@@ -114,9 +153,12 @@ def create_app(
     public_url: str,
     playground: bool = True,
     sfu: RealtimeSFU | None = None,
+    phone: PhoneConfig | None = None,
+    sync_webhook: bool = True,
 ) -> web.Application:
     """The aiohttp app ``run_app`` serves. Use it to mount the agent in your own app, or to
-    test with a stand-in ``sfu``."""
+    test with a stand-in ``sfu``. With ``phone``, it also answers that SIP address's calls
+    and, if ``sync_webhook``, points the address's webhook at ``public_url`` on startup."""
     st = _State(server, sfu, public_url.rstrip("/"))
     app = web.Application(middlewares=[_errors])
     app[_STATE] = st
@@ -127,8 +169,23 @@ def create_app(
             st.sfu = RealtimeSFU(app_id, app_secret, st.http)
         st.adapters = CloudflareAdapters(st.sfu, st.public_url)
         await st.runner.start()
+        if phone is not None:
+            st.phone = PhoneLine(
+                runner=st.runner, sfu=st.sfu, adapters=st.adapters, app_id=app_id, config=phone
+            )
+            if sync_webhook:
+                await _phone.sync_webhook(st.sfu, phone, st.public_url)
+            logger.info("phone: answering calls to %s", phone.sip_uri or phone.config_id)
+            if phone.twiml_token and phone.password:
+                logger.info(
+                    "phone: Twilio voice URL is %s%s/<CF_SIP_TWIML_TOKEN>",
+                    st.public_url,
+                    _phone.TWIML_PATH,
+                )
 
     async def shutdown(_: web.Application) -> None:
+        if st.phone is not None:
+            await st.phone.aclose()
         await st.runner.aclose()
         if st.adapters is not None:
             await st.adapters.close_all()
@@ -145,7 +202,27 @@ def create_app(
     app.router.add_post("/api/hangup", _hangup)
     app.router.add_get("/api/stats", _stats)
     app.router.add_get("/cf-adapter/{call_id}/{direction}", _adapter_ws)
+    if phone is not None:
+        app.router.add_post(_phone.WEBHOOK_PATH, _sip_webhook)
+        app.router.add_get("/api/phone", _phone_stats)
+
+        async def twiml(request: web.Request) -> web.Response:
+            return await _phone.twiml(request, phone)
+
+        app.router.add_route("*", _phone.TWIML_PATH + "/{token}", twiml)
     return app
+
+
+async def _sip_webhook(request: web.Request) -> web.Response:
+    line = _state(request).phone
+    if line is None:
+        raise web.HTTPServiceUnavailable()
+    return await line.webhook(request)
+
+
+async def _phone_stats(request: web.Request) -> web.Response:
+    line = _state(request).phone
+    return web.json_response(line.stats() if line is not None else {})
 
 
 def _state(request: web.Request) -> _State:
@@ -234,14 +311,19 @@ async def _errors(request: web.Request, handler):  # type: ignore[no-untyped-def
         return web.json_response({"error": str(e)}, status=502)
 
 
-_HELP = """usage: python {prog}
+_HELP = """usage: python {prog} [start | dev | phone-setup [--rotate]]
 
 Serves your LiveKit Agents entrypoint on Cloudflare Realtime SFU.
 Open the printed URL in a browser and press Start call.
+
+  start, dev    serve browser calls, and phone calls once phone-setup has run
+  phone-setup   create a Cloudflare SIP dial-in address for phone calls (beta) and save
+                it to .env; prints the SIP URI to send a number's calls to
 
 environment:
   CF_APP_ID, CF_APP_SECRET   Cloudflare Realtime SFU app (dashboard > Realtime > Serverless SFU)
   PUBLIC_URL                 https URL that reaches this server; if unset and cloudflared is
                              installed, a quick tunnel is started for you
   PORT                       port to listen on (default 8080)
+  CF_SIP_*                   phone calls: written by phone-setup
 """

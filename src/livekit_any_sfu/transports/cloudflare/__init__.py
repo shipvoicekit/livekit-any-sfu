@@ -2,10 +2,11 @@
 
 ``run_app(server)`` serves a LiveKit ``AgentServer`` here. ``create_app`` is the same server
 as an aiohttp app. ``CloudflareAdapters`` and ``CloudflareTransport`` are the lower-level
-pieces for running your own server.
+pieces for running your own server. ``phone`` adds phone calls through SIP dial-in.
 """
 
 from .api import CloudflareError, RealtimeSFU
+from .phone import PhoneConfig, PhoneLine
 from .server import create_app, run_app
 from .transport import WIRE_FORMAT, CloudflareAdapters, CloudflareTransport
 
@@ -14,6 +15,8 @@ __all__ = [
     "CloudflareAdapters",
     "CloudflareError",
     "CloudflareTransport",
+    "PhoneConfig",
+    "PhoneLine",
     "RealtimeSFU",
     "create_app",
     "run_app",
