@@ -1,14 +1,14 @@
-# Cloudflare and Twilio
+# Phone on Cloudflare
 
 Phone calls on the Cloudflare transport use Cloudflare's
 [SIP dial-in](https://developers.cloudflare.com/realtime/sfu/features/sip/), which is in
 beta. Your provider sends the call to a Cloudflare SIP address, the caller becomes a track
 on the SFU, and the adapters connect it to your agent like a browser call.
 
-```
-phone -> provider -> Cloudflare SIP -> caller's track -> your agent
-your agent -> agent's track -> mixed back to the caller
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/guide-phone-cloudflare-dark.png">
+  <img src="../assets/diagrams/guide-phone-cloudflare.png" alt="Sequence of a Cloudflare phone call: phone-setup once, the phone calls your Twilio number, Twilio dials Cloudflare SIP with a login, Cloudflare sends a signed webhook to your server, the server accepts the call, Cloudflare opens the adapter WebSockets, and the agent talks." width="1000">
+</picture>
 
 ## Set up
 
@@ -65,3 +65,11 @@ tunnel works too. Each call runs your entrypoint once, with the caller's number 
 - Caller audio is 8 kHz G.711; the transport detects A-law or mu-law (set `CF_SIP_G711_LAW`
   to `alaw` or `ulaw` to fix it).
 - An update on Cloudflare's side can drop a live call.
+
+## If it doesn't work
+
+- **Calls aren't answered:** run `phone-setup` first; the server answers phone calls only
+  when `CF_SIP_CONFIG_ID` and `CF_SIP_SIGNING_SECRET` are set. The provider must sign in with
+  `CF_SIP_USERNAME` and `CF_SIP_PASSWORD` over TLS.
+- **A transfer or hang-up does nothing:** Cloudflare SIP dial-in is inbound only for now.
+  Use [Phone on Daily](phone-daily.md) for those.

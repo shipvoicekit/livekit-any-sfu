@@ -1,12 +1,13 @@
-# Daily and Twilio
+# Phone on Daily
 
 The Daily transport answers your own Twilio number. Each call gets a new private Daily room
 with SIP dial-in; the agent joins it, Twilio sends the call there, and the room is deleted
 when the call ends. Calls run side by side, one room each.
 
-```
-phone -> Twilio number -> voice URL (your server) -> Daily room for this call -> your agent
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/guide-phone-daily-dark.png">
+  <img src="../assets/diagrams/guide-phone-daily.png" alt="A Daily phone call: Twilio posts to your server's voice URL, the server creates a private room with SIP dial-in, the agent joins, Twilio dials the room, the caller joins as a SIP participant, and the room is deleted when the call ends." width="1000">
+</picture>
 
 ## Set up
 
@@ -78,3 +79,18 @@ An outgoing call rings for 30 seconds. A room nobody dialed into is deleted afte
 [`examples/daily/phone_agent.py`](../../examples/daily/phone_agent.py) answers and places
 calls, transfers callers to `TRANSFER_TO` and hangs up. See
 [Transfer, hang up and keypad](phone-controls.md).
+
+## If it doesn't work
+
+- **Twilio says the call failed:** check that the number's voice URL is
+  `<PUBLIC_URL>/daily/twilio/voice/<DAILY_PHONE_TOKEN>` with HTTP POST, and that `PUBLIC_URL`
+  is the server's current URL. A quick tunnel's URL changes on every start.
+- **`dial` is refused:** set `TWILIO_ACCOUNT_SID`, `TWILIO_PHONE_NUMBER` and
+  `TWILIO_AUTH_TOKEN` (or `TWILIO_API_KEY` and `TWILIO_API_SECRET`), and check that the number
+  matches `DAILY_PHONE_ALLOW`.
+
+## Costs
+
+Your phone provider bills its minutes. Daily also bills its SIP minutes (about $0.003 to
+$0.02 a minute), and a transfer may add a one-time Daily SIP REFER fee. Check each vendor's
+pricing page.

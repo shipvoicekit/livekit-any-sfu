@@ -87,6 +87,15 @@ function renderSrc(src, relFile) {
     },
   });
   let html = md.parse(src);
+  // Diagrams: GitHub picks the light or dark PNG by theme. The site is dark only, so it shows the
+  // dark one, wider than the text, linked to the full-size file for phones.
+  html = html.replace(/<picture>[\s\S]*?<\/picture>/g, (pic) => {
+    const dark = (pic.match(/srcset="([^"]+)"/) || [])[1];
+    const alt = (pic.match(/alt="([^"]*)"/) || [])[1] ?? '';
+    if (!dark) return pic;
+    const url = rewrite(dark, fromDir);
+    return `<figure class="diagram"><a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${alt}" loading="lazy" decoding="async"></a></figure>`;
+  });
   // Raw HTML in the Markdown (the README's header) links the same way.
   html = html.replace(/\b(src|href)="([^"]+)"/g, (_, a, u) => `${a}="${rewrite(u, fromDir)}"`);
   const title = (src.match(/^# (.+)$/m) || [])[1] ?? '';
@@ -183,8 +192,11 @@ mkdirSync(resolve(site, 'src/data'), { recursive: true });
 writeFileSync(resolve(site, 'src/data/content.json'), JSON.stringify(content, null, 2) + '\n');
 
 mkdirSync(resolve(site, 'public/assets'), { recursive: true });
-for (const f of readdirSync(resolve(repo, 'docs/assets'))) {
-  if (/\.(png|jpe?g|webp|svg|gif)$/.test(f)) copyFileSync(resolve(repo, 'docs/assets', f), resolve(site, 'public/assets', f));
+for (const dir of ['', 'diagrams']) {
+  mkdirSync(resolve(site, 'public/assets', dir), { recursive: true });
+  for (const f of readdirSync(resolve(repo, 'docs/assets', dir))) {
+    if (/\.(png|jpe?g|webp|svg|gif)$/.test(f)) copyFileSync(resolve(repo, 'docs/assets', dir, f), resolve(site, 'public/assets', dir, f));
+  }
 }
 copyFileSync(resolve(repo, 'docs/assets/social-preview.png'), resolve(site, 'public/og.png'));
 

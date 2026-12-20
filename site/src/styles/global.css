@@ -387,3 +387,15 @@ a { color: inherit; }
   .tabs { margin-inline-start: auto; }
 }
 .layout.no-sidebar .menu { display: none; }
+
+/* Diagrams: wider than the text on desktop, up to 1000px; on phones they fit the column and a tap
+   opens the full-size image. */
+.prose figure.diagram { margin: 1.75rem 0 2rem; }
+.prose figure.diagram a { display: block; text-decoration: none; }
+.prose figure.diagram img { width: 100%; max-width: none; border-radius: 10px; }
+@media (min-width: 56rem) {
+  .prose figure.diagram {
+    width: min(62.5rem, calc(100vw - max(0px, (100vw - 74rem) / 2) - 21rem));
+    max-width: none;
+  }
+}

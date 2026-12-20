@@ -23,10 +23,13 @@ between your SFU and your agent. Cloudflare Realtime SFU and Daily work today, a
 coming.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/components.png" alt="livekit-any-sfu components: SFU transports, audio I/O, call runner and stats between your SFU and your LiveKit agent" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/diagrams/overview-dark.png">
+    <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/diagrams/overview.png" alt="A caller in a browser or on a phone reaches your SFU. In one Python process, the livekit-any-sfu transport feeds AgentSession input and output to your unchanged LiveKit agent." width="100%">
+  </picture>
 </p>
 
-## Quickstart
+## Try it
 
 Take the [LiveKit agent starter](https://github.com/livekit-examples/agent-starter-python/blob/main/src/agent.py)
 and change the last line:
@@ -45,26 +48,16 @@ export DAILY_API_KEY=... OPENAI_API_KEY=...
 python agent.py   # open the link it prints and start talking
 ```
 
-The [Quickstart](docs/guide/quickstart.md) has both transports step by step.
-
 ## Docs
 
-Everything is in [docs/guide](docs/guide/README.md), also on
-[anysfu.shipvoice.dev](https://anysfu.shipvoice.dev):
+On [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev), and in [docs/guide](docs/guide/README.md):
 
 | | |
 | --- | --- |
-| Get started | [Introduction](docs/guide/introduction.md), [Install](docs/guide/install.md), [Quickstart](docs/guide/quickstart.md) |
-| Transports | [Overview](docs/guide/transports.md), [Cloudflare Realtime SFU](docs/guide/cloudflare.md), [Daily](docs/guide/daily.md), [Write your own](docs/guide/custom-transport.md) |
-| Phone calls | [Overview](docs/guide/phone-calls.md), [Cloudflare and Twilio](docs/guide/phone-cloudflare.md), [Daily and Twilio](docs/guide/phone-daily.md), [Transfer, hang up and keypad](docs/guide/phone-controls.md) |
-| Guides | [Where the media runs](docs/guide/media.md), [Call stats](docs/guide/call-stats.md), [Deploying](docs/guide/deploying.md), [Troubleshooting](docs/guide/troubleshooting.md) |
-| Reference | [Environment variables](docs/guide/environment.md), [API](https://anysfu.shipvoice.dev/docs/api/core/), [Changelog](CHANGELOG.md) |
-
-| SFU | Status |
-| --- | --- |
-| Cloudflare Realtime SFU | available |
-| Daily | available |
-| WHIP / WHEP, mediasoup, Janus, Vonage Video | planned |
+| Start here | [Introduction](docs/guide/introduction.md), [Architecture](docs/guide/architecture.md), [Limits](docs/guide/limits.md) |
+| Do it | [Cloudflare](docs/guide/cloudflare.md), [Daily](docs/guide/daily.md), [Phone on Cloudflare](docs/guide/phone-cloudflare.md), [Phone on Daily](docs/guide/phone-daily.md), [Production](docs/guide/production.md), [Write your own transport](docs/guide/custom-transport.md) |
+| Compare | [Features, prices and latency](docs/guide/compare.md) |
+| Reference | [Commands](docs/guide/commands.md), [Environment variables](docs/guide/environment.md), [Phone controls](docs/guide/phone-controls.md), [Call stats](docs/guide/call-stats.md), [API](https://anysfu.shipvoice.dev/docs/api/core/), [Changelog](CHANGELOG.md) |
 
 ## Build with it
 
