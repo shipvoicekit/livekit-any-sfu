@@ -1,0 +1,24 @@
+---
+import Layout from '../components/Layout.astro';
+import Prose from '../components/Prose.astro';
+import { buttonVariants } from '@/components/ui/button';
+import { builds, ISSUE_FORM, EDIT } from '../content';
+---
+
+<Layout title="Builds: livekit-any-sfu" description={builds.summary} path="/builds/" label="Builds" toc={builds.toc}>
+  <h1 class="page-title">{builds.title}</h1>
+  <Prose parts={builds.parts} />
+  <div class="actions">
+    <a class={buttonVariants({ size: 'lg' })} href={ISSUE_FORM}>Add your build</a>
+    <a class="quiet-link" href="/ideas/">Need a starting point? Browse the ideas</a>
+  </div>
+  {
+    builds.count === 0 && (
+      <div class="empty">
+        <h3>No builds yet</h3>
+        <p>Yours could be the first one listed here.</p>
+      </div>
+    )
+  }
+  <p class="edit"><a href={EDIT('BUILDS.md')}>Edit this page on GitHub</a></p>
+</Layout>

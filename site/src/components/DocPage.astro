@@ -1,0 +1,38 @@
+---
+import Layout from './Layout.astro';
+import Prose from './Prose.astro';
+import { docsOrder, groupOf, EDIT, type Page } from '../content';
+
+interface Props {
+  page: Page;
+  path: string;
+  /** Repository file the page comes from, for the edit link. */
+  file: string;
+  title?: string;
+  description?: string;
+  /** A line under the title, such as the module path. */
+  kicker?: string;
+}
+const { page, path, file, title, description, kicker } = Astro.props;
+const n = docsOrder.findIndex((i) => i.href === path);
+const prev = docsOrder[n - 1];
+const next = docsOrder[n + 1];
+---
+
+<Layout
+  title={title ?? `${page.title}: livekit-any-sfu docs`}
+  description={description ?? page.summary}
+  path={path}
+  label={page.title}
+  toc={page.toc}
+>
+  <p class="breadcrumb">{groupOf(path)}</p>
+  <h1 class="page-title">{page.title}</h1>
+  {kicker && kicker !== page.title && <p class="kicker"><code>{kicker}</code></p>}
+  <Prose parts={page.parts as any} />
+  <p class="edit"><a href={EDIT(file)}>Edit this page on GitHub</a></p>
+  <nav class="page-foot" aria-label="More docs">
+    {prev ? <a href={prev.href}><small>Previous</small><span>{prev.title}</span></a> : <span />}
+    {next && <a class="next" href={next.href}><small>Next</small><span>{next.title}</span></a>}
+  </nav>
+</Layout>

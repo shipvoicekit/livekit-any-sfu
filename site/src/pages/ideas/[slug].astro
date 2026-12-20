@@ -1,0 +1,25 @@
+---
+import Layout from '../../components/Layout.astro';
+import Prose from '../../components/Prose.astro';
+import { Badge } from '@/components/reui/badge';
+import { ideas, EDIT, type Idea } from '../../content';
+
+export function getStaticPaths() {
+  return ideas.map((idea, n) => ({
+    params: { slug: idea.slug },
+    props: { idea, prev: ideas[n - 1], next: ideas[n + 1] },
+  }));
+}
+const { idea, prev, next } = Astro.props as { idea: Idea; prev?: Idea; next?: Idea };
+---
+
+<Layout title={`${idea.title}: livekit-any-sfu`} description={idea.summary} path={`/ideas/${idea.slug}/`} label={idea.title} toc={idea.toc}>
+  <p class="breadcrumb"><a href="/ideas/">Ideas to build</a></p>
+  <h1 class="page-title">{idea.title}</h1>
+  <Prose parts={idea.parts} />
+  <p class="edit"><a href={EDIT(`docs/ideas/${idea.slug}.md`)}>Edit this page on GitHub</a></p>
+  <nav class="page-foot" aria-label="More ideas">
+    {prev ? <a href={`/ideas/${prev.slug}/`}><small>Previous</small><span>{prev.title}</span></a> : <span />}
+    {next ? <a class="next" href={`/ideas/${next.slug}/`}><small>Next</small><span>{next.title}</span></a> : <a class="next" href="/builds/"><small>Next</small><span>Builds</span></a>}
+  </nav>
+</Layout>

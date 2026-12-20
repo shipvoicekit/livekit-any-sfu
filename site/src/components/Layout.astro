@@ -1,0 +1,257 @@
+---
+import '../styles/global.css';
+import { ideas, nav, VERSION } from '../content';
+import { Badge } from '@/components/reui/badge';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  /** The page's name in the mobile menu. */
+  label: string;
+  /** The page's own sections, listed under it in the sidebar and followed by the section spy. */
+  toc?: { id: string; text: string }[];
+}
+const { title, description, path, label, toc = [] } = Astro.props;
+const site = Astro.site!;
+const canonical = new URL(path, site).href;
+const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
+const here = (p: string) => (path === p ? 'page' : undefined);
+// Two top tabs, each with a row of sections under it. The sidebar lists only the current
+// section's pages; the Docs sections come from docs/guide/README.md.
+type Item = { title: string; href: string; code?: boolean; soon?: boolean };
+const learn: { group: string; items: Item[] }[] = [
+  { group: 'Builds', items: [{ title: 'Builds', href: '/builds/' }] },
+  { group: 'Ideas', items: [{ title: 'Ideas to build', href: '/ideas/' }, ...ideas.map((i) => ({ title: i.title, href: `/ideas/${i.slug}/`, soon: i.soon }))] },
+];
+const tab = /^\/(builds|ideas)\//.test(path) ? 'learn' : 'docs';
+const groups: { group: string; items: Item[] }[] = tab === 'docs' ? nav : learn;
+const current = groups.find((g) => g.items.some((i) => i.href === path)) ?? groups[0];
+const sections = toc.filter((h) => h.text !== 'Credits');
+// A section with one page needs no list of pages, only that page's own sections.
+const single = current.items.length === 1;
+---
+
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="livekit-any-sfu" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/og.png', site).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={new URL('/og.png', site).href} />
+  </head>
+  <body>
+    <header class="header">
+      <div class="header-inner">
+        <a class="wordmark" href="/">
+          <svg width="20" height="20" viewBox="0 0 256 256" aria-hidden="true"><g><rect x="104" y="20" width="48" height="132" rx="24" fill="#ffffff" transform="rotate(0 128 128)"/><rect x="104" y="20" width="48" height="132" rx="24" fill="#ffffff" transform="rotate(120 128 128)"/><rect x="104" y="20" width="48" height="132" rx="24" fill="#ffffff" transform="rotate(180 128 128)"/><rect x="104" y="20" width="48" height="132" rx="24" fill="#ffffff" transform="rotate(240 128 128)"/><rect x="104" y="20" width="48" height="132" rx="24" fill="#ffffff" transform="rotate(-60 128 128)"/><rect x="104" y="20" width="48" height="132" rx="24" fill="#2bd46e" transform="rotate(60 128 128)"/></g></svg>
+          <span>livekit-<span class="any">any</span>-sfu</span>
+        </a>
+        <nav class="tabs" aria-label="Site">
+          <a href="/" aria-current={tab === 'docs' ? 'page' : undefined}>Docs</a>
+          <a href="/builds/" aria-current={tab === 'learn' ? 'page' : undefined}>Learn by Doing</a>
+        </nav>
+        <nav class="header-links" aria-label="External">
+          <span class="version hide-sm">v{VERSION}</span>
+          <a class="hide-sm" href="https://pypi.org/project/livekit-any-sfu/">PyPI</a>
+          <a href={GH}>GitHub</a>
+        </nav>
+      </div>
+      <div class="subnav-row">
+        <nav class="subnav" aria-label={tab === 'docs' ? 'Docs sections' : 'Learn by Doing sections'}>
+          {groups.map((g) => <a href={g.items[0].href} aria-current={g === current ? 'true' : undefined}>{g.group}</a>)}
+        </nav>
+      </div>
+    </header>
+
+    <div class:list={['layout', single && sections.length < 2 && 'no-sidebar']}>
+      <details class="menu">
+        <summary><span>{label}</span></summary>
+        <nav class="sidebar" aria-label={current.group}>
+          {
+            single ? (
+              <ul class="sections-only">
+                {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+              </ul>
+            ) : (
+              <ul>
+                {current.items.map((i) => (
+                  <li>
+                    <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
+                      <span>{i.title}</span>
+                      {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
+                    </a>
+                    {i.href === path && sections.length > 1 && (
+                      <ul class="sections">
+                        {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </nav>
+      </details>
+      <nav class="sidebar" aria-label={current.group} data-spy={sections.length > 1 ? '' : undefined}>
+        {
+            single ? (
+              <ul class="sections-only">
+                {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+              </ul>
+            ) : (
+              <ul>
+                {current.items.map((i) => (
+                  <li>
+                    <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
+                      <span>{i.title}</span>
+                      {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
+                    </a>
+                    {i.href === path && sections.length > 1 && (
+                      <ul class="sections">
+                        {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+      </nav>
+      <main class="content">
+        <slot />
+      </main>
+    </div>
+
+    {
+      sections.length > 1 && (
+        <script is:inline>
+          // Section spy: the sidebar marks the section of this page you are reading.
+          (function () {
+            var nav = document.querySelector('.sidebar[data-spy]');
+            if (!nav) return;
+            var overview = nav.querySelector('a[aria-current="page"]');
+            var labelEl = document.querySelector('.menu summary span');
+            var pageName = overview ? overview.textContent.trim() : labelEl ? labelEl.textContent : '';
+            var links = Array.prototype.slice.call(nav.querySelectorAll('a[data-section]'));
+            var heads = links
+              .map(function (a) { return document.getElementById(a.dataset.section); })
+              .filter(Boolean);
+            var current = null;
+            var ready = false;
+            var label = document.querySelector('.menu summary span');
+            var names = {};
+            links.forEach(function (a) { names[a.dataset.section] = a.textContent.trim(); });
+            function update() {
+              var line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 72;
+              var id = null;
+              if (pinned) return apply(pinned);
+              for (var i = 0; i < heads.length; i++) {
+                if (heads[i].getBoundingClientRect().top - line <= 1) id = heads[i].id;
+                else break;
+              }
+              // At the very bottom the last section is the one being read, even if its heading never reaches the line.
+              if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && heads.length) {
+                id = heads[heads.length - 1].id;
+              }
+              apply(id);
+            }
+            function apply(id) {
+              if (id === current) return;
+              current = id;
+              links.forEach(function (a) {
+                if (a.dataset.section === id) a.setAttribute('aria-current', 'location');
+                else a.removeAttribute('aria-current');
+              });
+              if (overview) overview.classList.toggle('spy-off', id !== null);
+              // The address follows the section without adding history entries.
+              var hash = id ? '#' + id : '';
+              if (ready && location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+              // The phone menu's label names the section too.
+              if (label) label.textContent = id ? names[id] : pageName;
+            }
+            // A clicked entry stays marked until the reader scrolls on their own, so a short last
+            // section that can never reach the top still shows as the one they picked.
+            var pinned = null;
+            var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+            links.concat(overview ? [overview] : []).forEach(function (a) {
+              a.addEventListener('click', function (e) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                ready = true;
+                var id = a.dataset.section || null;
+                pinned = id;
+                var target = id ? document.getElementById(id) : null;
+                var behavior = reduce.matches ? 'auto' : 'smooth';
+                if (target) target.scrollIntoView({ behavior: behavior, block: 'start' });
+                else scrollTo({ top: 0, behavior: behavior });
+                apply(id);
+              });
+            });
+            ['wheel', 'touchstart', 'keydown'].forEach(function (t) {
+              addEventListener(t, function () { if (pinned) { pinned = null; onScroll(); } }, { passive: true });
+            });
+            var queued = false;
+            function onScroll() {
+              if (queued) return;
+              queued = true;
+              requestAnimationFrame(function () { queued = false; update(); });
+            }
+            addEventListener('scroll', function () { ready = true; onScroll(); }, { passive: true });
+            addEventListener('resize', onScroll);
+            addEventListener('hashchange', update);
+            update();
+          })();
+        </script>
+      )
+    }
+
+    <script is:inline>
+      // Tab sets (Quickstart's SFU switch). Without JS every panel shows, each under its heading.
+      document.querySelectorAll('[data-tabset]').forEach(function (set) {
+        var list = set.querySelector('[role="tablist"]');
+        var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+        var panels = Array.prototype.slice.call(set.querySelectorAll('[role="tabpanel"]'));
+        list.hidden = false;
+        set.classList.add('is-js');
+        function select(i, focus) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+            t.tabIndex = n === i ? 0 : -1;
+            panels[n].hidden = n !== i;
+          });
+          if (focus) tabs[i].focus();
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () { select(i, false); });
+          t.addEventListener('keydown', function (e) {
+            var k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (k) { e.preventDefault(); select((i + k + tabs.length) % tabs.length, true); }
+          });
+        });
+        select(0, false);
+      });
+    </script>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>Apache-2.0. Made by Mahimai Raja J.</span>
+        <a href={`${GH}/blob/main/CONTRIBUTING.md`}>Contributing</a>
+        <a href={`${GH}/discussions`}>Discussions</a>
+      </div>
+    </footer>
+  </body>
+</html>

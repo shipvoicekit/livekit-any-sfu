@@ -1,0 +1,19 @@
+---
+import DocPage from '../../../components/DocPage.astro';
+import { api } from '../../../content';
+
+export function getStaticPaths() {
+  return api.map((page) => ({ params: { slug: page.slug }, props: { page } }));
+}
+const { page } = Astro.props as { page: (typeof api)[number] };
+const file = `src/${page.module.replace(/\./g, '/')}${page.slug === 'runner' ? '.py' : '/__init__.py'}`;
+---
+
+<DocPage
+  page={page}
+  path={`/docs/api/${page.slug}/`}
+  file={file}
+  title={`${page.module}: livekit-any-sfu API`}
+  description={`API reference for ${page.module}, generated from its docstrings.`}
+  kicker={page.module}
+/>

@@ -1,0 +1,26 @@
+---
+import Layout from '../../components/Layout.astro';
+import Prose from '../../components/Prose.astro';
+import { Badge } from '@/components/reui/badge';
+import { ideas, ideasIndex } from '../../content';
+---
+
+<Layout title="Ideas to build: livekit-any-sfu" description={ideasIndex.summary} path="/ideas/" label="Ideas to build">
+  <h1 class="page-title">{ideasIndex.title}</h1>
+  <Prose parts={ideasIndex.parts} />
+  <ul class="idea-list">
+    {
+      ideas.map((i) => (
+        <li>
+          <a href={`/ideas/${i.slug}/`}>
+            <span class="name">
+              {i.title}
+              {i.soon && <Badge variant="outline" className="idea-badge">Coming in 0.5</Badge>}
+            </span>
+            <span class="line">{i.oneLine}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Layout>
