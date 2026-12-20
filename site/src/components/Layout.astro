@@ -65,11 +65,11 @@ const here = (p: string) => (path === p ? 'page' : undefined);
           </ul>
         </nav>
       </details>
-      <nav class="sidebar" aria-label="Site">
+      <nav class="sidebar" aria-label="Site" data-spy={path === '/' ? '' : undefined}>
         <h2>Docs</h2>
         <ul>
           <li><a href="/" aria-current={here('/')}>Overview</a></li>
-          {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`}>{h.text}</a></li>)}
+          {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
         </ul>
         <h2>Community</h2>
         <ul>
@@ -91,6 +91,87 @@ const here = (p: string) => (path === p ? 'page' : undefined);
         <slot />
       </main>
     </div>
+
+    {
+      path === '/' && (
+        <script is:inline>
+          // Section spy for the overview: the sidebar marks the README section you are reading.
+          (function () {
+            var nav = document.querySelector('.sidebar[data-spy]');
+            if (!nav) return;
+            var overview = nav.querySelector('a[href="/"]');
+            var links = Array.prototype.slice.call(nav.querySelectorAll('a[data-section]'));
+            var heads = links
+              .map(function (a) { return document.getElementById(a.dataset.section); })
+              .filter(Boolean);
+            var current = null;
+            var ready = false;
+            var label = document.querySelector('.menu summary span');
+            var names = {};
+            links.forEach(function (a) { names[a.dataset.section] = a.textContent.trim(); });
+            function update() {
+              var line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 72;
+              var id = null;
+              if (pinned) return apply(pinned);
+              for (var i = 0; i < heads.length; i++) {
+                if (heads[i].getBoundingClientRect().top - line <= 1) id = heads[i].id;
+                else break;
+              }
+              // At the very bottom the last section is the one being read, even if its heading never reaches the line.
+              if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && heads.length) {
+                id = heads[heads.length - 1].id;
+              }
+              apply(id);
+            }
+            function apply(id) {
+              if (id === current) return;
+              current = id;
+              links.forEach(function (a) {
+                if (a.dataset.section === id) a.setAttribute('aria-current', 'location');
+                else a.removeAttribute('aria-current');
+              });
+              overview.classList.toggle('spy-off', id !== null);
+              // The address follows the section without adding history entries.
+              var hash = id ? '#' + id : '';
+              if (ready && location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+              // The phone menu's label names the section too.
+              if (label) label.textContent = id ? names[id] : 'Overview';
+            }
+            // A clicked entry stays marked until the reader scrolls on their own, so a short last
+            // section that can never reach the top still shows as the one they picked.
+            var pinned = null;
+            var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+            links.concat(overview).forEach(function (a) {
+              a.addEventListener('click', function (e) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                ready = true;
+                var id = a.dataset.section || null;
+                pinned = id;
+                var target = id ? document.getElementById(id) : null;
+                var behavior = reduce.matches ? 'auto' : 'smooth';
+                if (target) target.scrollIntoView({ behavior: behavior, block: 'start' });
+                else scrollTo({ top: 0, behavior: behavior });
+                apply(id);
+              });
+            });
+            ['wheel', 'touchstart', 'keydown'].forEach(function (t) {
+              addEventListener(t, function () { if (pinned) { pinned = null; onScroll(); } }, { passive: true });
+            });
+            var queued = false;
+            function onScroll() {
+              if (queued) return;
+              queued = true;
+              requestAnimationFrame(function () { queued = false; update(); });
+            }
+            addEventListener('scroll', function () { ready = true; onScroll(); }, { passive: true });
+            addEventListener('resize', onScroll);
+            addEventListener('hashchange', update);
+            update();
+          })();
+        </script>
+      )
+    }
 
     <footer class="footer">
       <div class="footer-inner">

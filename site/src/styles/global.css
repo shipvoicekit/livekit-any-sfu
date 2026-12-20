@@ -98,8 +98,9 @@ a { color: inherit; }
   display: block; padding: 0.3125rem 0.75rem; border-radius: 6px;
   color: var(--color-text-muted); text-decoration: none; line-height: 1.4;
 }
-.sidebar a[aria-current='page'] { color: var(--color-text-strong); background: var(--gray-3); }
-.sidebar a[aria-current='page']::before {
+.sidebar a[aria-current] { color: var(--color-text-strong); background: var(--gray-3); }
+.sidebar a.spy-off { color: var(--color-text-muted); background: none; }
+.sidebar a[aria-current]:not(.spy-off)::before {
   content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
   background: var(--color-accent); margin-inline-end: 0.5rem; vertical-align: 0.125em;
 }
