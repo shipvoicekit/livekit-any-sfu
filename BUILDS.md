@@ -1,5 +1,7 @@
 # Builds
 
+![Build anything. Your way.](docs/assets/builds.png)
+
 Things people built with livekit-any-sfu. The [ideas](docs/ideas/) are only starting points:
 build anything of your own with the package, your way.
 

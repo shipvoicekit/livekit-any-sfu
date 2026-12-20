@@ -208,6 +208,8 @@ Twilio's; a transfer may add a one-time Daily SIP REFER fee.
 <details>
 <summary><b>Ideas to start from, or build your own</b></summary>
 
+![Build anything. Your way.](docs/assets/builds.png)
+
 These ideas are only starting points. Build anything of your own with the package: mix
 transports, models and tools however you like, there's no single right way. Build it in your
 own repo with `livekit-any-sfu` as a dependency, then add it to [BUILDS.md](BUILDS.md).
