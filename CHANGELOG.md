@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Docs at [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev): a guide in `docs/guide`
+  (get started, transports, phone calls, guides, reference) with a generated API reference,
+  plus Builds and ideas to build. The README is shorter and links to it, and the project has
+  a logo.
+
 ## 0.4.0 (2026-12-19)
 
 - Daily phone calls: transfer, hang-up, keypad digits out and calling out, with LiveKit's own
