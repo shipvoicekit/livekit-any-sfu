@@ -1,0 +1,9 @@
+# Pages merged in the docs restructure.
+/docs/install/ /#install 301
+/docs/quickstart/ /docs/cloudflare/ 301
+/docs/transports/ /docs/compare/ 301
+/docs/media/ /docs/compare/ 301
+/docs/cloudflare-connection/ /docs/compare/#cloudflare-websocket-adapters-or-webrtc 301
+/docs/phone-calls/ /docs/architecture/#phone-calls 301
+/docs/deploying/ /docs/production/ 301
+/docs/troubleshooting/ /docs/limits/ 301

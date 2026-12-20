@@ -37,7 +37,7 @@ The tests never touch a real SFU, phone network or model. They use fakes for the
    each call.
 4. Add tests with a fake of the SFU, an example under `examples/<name>/`, a page under
    [docs/guide](docs/guide/README.md) and a column in the table in
-   [docs/guide/media.md](docs/guide/media.md).
+   [docs/guide/compare.md](docs/guide/compare.md).
 
 Open an issue with the "New transport" form first if you'd like to talk the design through.
 

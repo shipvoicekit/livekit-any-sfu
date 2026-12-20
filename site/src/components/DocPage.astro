@@ -17,6 +17,8 @@ const { page, path, file, title, description, kicker } = Astro.props;
 const n = docsOrder.findIndex((i) => i.href === path);
 const prev = docsOrder[n - 1];
 const next = docsOrder[n + 1];
+const name = (i: { title: string; under?: string }) => (i.under ? `${i.under}: ${i.title.toLowerCase()}` : i.title);
+const crumb = [groupOf(path), docsOrder[n]?.under].filter(Boolean).join(' / ');
 ---
 
 <Layout
@@ -26,13 +28,13 @@ const next = docsOrder[n + 1];
   label={page.title}
   toc={page.toc}
 >
-  <p class="breadcrumb">{groupOf(path)}</p>
+  <p class="breadcrumb">{crumb}</p>
   <h1 class="page-title">{page.title}</h1>
   {kicker && kicker !== page.title && <p class="kicker"><code>{kicker}</code></p>}
   <Prose parts={page.parts as any} />
   <p class="edit"><a href={EDIT(file)}>Edit this page on GitHub</a></p>
   <nav class="page-foot" aria-label="More docs">
-    {prev ? <a href={prev.href}><small>Previous</small><span>{prev.title}</span></a> : <span />}
-    {next && <a class="next" href={next.href}><small>Next</small><span>{next.title}</span></a>}
+    {prev ? <a href={prev.href}><small>Previous</small><span>{name(prev)}</span></a> : <span />}
+    {next && <a class="next" href={next.href}><small>Next</small><span>{name(next)}</span></a>}
   </nav>
 </Layout>

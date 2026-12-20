@@ -1,37 +1,47 @@
-# Daily
+# Browser calls on Daily
 
-The Daily transport runs your agent in a [Daily](https://www.daily.co/) room. The agent
-joins as a participant through daily-python, a full WebRTC client in your process, so there
-is nothing to host and no public URL for browser calls.
+Run your agent in a [Daily](https://www.daily.co/) room and talk to it from a browser. The
+agent joins as a participant through daily-python, so there is nothing to host and no public
+URL for browser calls.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/guide-daily-dark.png">
+  <img src="../assets/diagrams/guide-daily.png" alt="Steps of a Daily call: start the agent, it creates a private room and tokens, joins with daily-python, prints a link with a guest token, and the person who opens it gets the agent." width="1000">
+</picture>
+
+## 1. Change one line
+
+```diff
++from livekit_any_sfu.transports import daily
+ ...
+ if __name__ == "__main__":
+-    cli.run_app(server)
++    daily.run_app(server)
+```
+
+## 2. Get an API key
+
+In the Daily dashboard, open **Developers** and copy your API key. Put it in `.env`:
 
 ```sh
-pip install "livekit-any-sfu[daily]"
+DAILY_API_KEY=...
+OPENAI_API_KEY=...
 ```
 
-```python
-from livekit_any_sfu.transports import daily
+## 3. Run it
 
-if __name__ == "__main__":
-    daily.run_app(server)  # in place of cli.run_app(server)
+```sh
+pip install "livekit-any-sfu[daily]" livekit-plugins-openai livekit-plugins-silero python-dotenv
+curl -O https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/examples/daily/agent.py
+python agent.py
 ```
 
-## Set up
+It creates a private room, joins it as the agent and prints a link with a guest token. Open
+the link and start talking. Each person who joins runs your entrypoint once, with them as the
+job's remote participant; the agent talks to one person at a time in that room.
 
-1. In the Daily dashboard, open **Developers** and copy your API key.
-2. Set `DAILY_API_KEY`.
-3. Run `python agent.py` and open the link it prints.
-
-## How a call runs
-
-`run_app` creates a private room, joins it as the agent with an audio-only client, and prints
-a link with a guest token. Each person who joins runs your entrypoint once, with them as the
-job's remote participant. The agent talks to one person at a time in that room.
-
-The caller's microphone arrives as 16 kHz mono PCM every 20 ms. The agent's voice goes out
-as its microphone track at 24 kHz mono, so every Daily client plays it like any other mic.
-
-When the room expires, Daily removes the agent and the program exits. Ctrl-C ends the
-calls, leaves, and deletes the room it created.
+When the room expires, Daily removes the agent and the program exits. Ctrl-C ends the calls,
+leaves, and deletes the room it created.
 
 ## Options
 
@@ -44,20 +54,15 @@ calls, leaves, and deletes the room it created.
 | `public_url` | `PUBLIC_URL` | quick tunnel | phone calls only |
 | `port` | `PORT` | `8080` | phone calls only |
 
-## Commands
-
-| Command | |
-| --- | --- |
-| `python agent.py` or `start` or `dev` | serve the browser room, and phone calls once set up |
-| `python agent.py phone-setup` | save `DAILY_PHONE_TOKEN` to .env and print the Twilio voice URL |
-| `python agent.py dial +15551234567` | ask the running agent to call a number |
-
 ## Lower-level pieces
 
 `serve_room`, `DailyBot` and `DailyTransport` let you run the room yourself. See the
 [API reference](https://anysfu.shipvoice.dev/docs/api/daily/).
 
-## Phone calls
+## If it doesn't work
 
-Each phone call gets a Daily room of its own, with transfer, keypad and calling out. See
-[Daily and Twilio](phone-daily.md).
+- **The agent exits after two hours:** the room expired. Raise `DAILY_ROOM_TTL` or set
+  `DAILY_ROOM_URL`.
+
+Next: give each phone call a room of its own, with transfer, keypad and calling out, on
+[Phone calls on Daily](phone-daily.md).

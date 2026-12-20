@@ -2,6 +2,11 @@
 
 A transport is a small class. Your agent, `CallRunner` and the audio classes do the rest.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/guide-custom-transport-dark.png">
+  <img src="../assets/diagrams/guide-custom-transport.png" alt="The five pieces of a transport: the Transport protocol, PcmAudioInput, PcmAudioOutput, PcmFormat and CallRunner, wrapped in your own run_app." width="1000">
+</picture>
+
 ## The contract
 
 `livekit_any_sfu.Transport` is a protocol with four attributes and one method:

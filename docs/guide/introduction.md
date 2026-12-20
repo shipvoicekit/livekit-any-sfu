@@ -7,20 +7,13 @@ on another media server (SFU). Your agent code stays the same: the same `AgentSe
 
 ```diff
 -    cli.run_app(server)
-+    daily.run_app(server)        # or cloudflare.run_app(server)
++    cloudflare.run_app(server)   # or daily.run_app(server)
 ```
 
-## How it works
-
-![What's inside livekit-any-sfu: transports, audio I/O, call runner and stats between the SFU and your agent](../assets/components.png)
-
-- **Transports** talk to one SFU each. Today: Cloudflare Realtime SFU and Daily.
-- **Audio I/O** turns the SFU's PCM into the audio input and output an `AgentSession` reads
-  and writes, the way LiveKit's own room I/O does.
-- **Call runner** starts your `AgentServer` in this process and runs your entrypoint once per
-  call, with the caller as the job's remote participant.
-- **Stats** record how the audio arrived and left, next to LiveKit Agents' own per-turn
-  latency.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/overview-dark.png">
+  <img src="../assets/diagrams/overview.png" alt="A caller in a browser or on a phone reaches your SFU, Cloudflare or Daily. In one Python process, the livekit-any-sfu transport feeds AgentSession input and output to your unchanged LiveKit agent, which calls the STT, LLM and TTS APIs." width="1000">
+</picture>
 
 LiveKit Agents still runs your agent. Only the road the audio takes is different.
 
@@ -32,10 +25,29 @@ LiveKit Agents still runs your agent. Only the road the audio takes is different
   wrote for LiveKit.
 - You want to compare the same agent on different media servers.
 
-## Good to know
+## Install
 
-- Calls run in the process you start. There's no dispatch across machines.
-- Room features such as noise cancellation, data streams and RPC are ignored on a call.
-- It relies on LiveKit Agents internals, so it pins `livekit-agents>=1.9.2,<1.10`.
+You need Python 3.10 or newer.
 
-Next: [Install](install.md).
+```sh
+pip install livekit-any-sfu                 # Cloudflare Realtime SFU
+pip install "livekit-any-sfu[daily]"        # adds Daily (daily-python 0.40.0)
+```
+
+The package brings `livekit-agents` (`>=1.9.2,<1.10`). Add the LiveKit plugins your agent
+uses as usual, for example `pip install livekit-plugins-openai livekit-plugins-silero`. With
+uv, `uv add livekit-any-sfu` works the same way.
+
+## Pick a guide
+
+| You want | Read |
+| --- | --- |
+| Browser calls on Cloudflare Realtime SFU | [Browser calls on Cloudflare](cloudflare.md) |
+| Browser calls in a Daily room | [Browser calls on Daily](daily.md) |
+| A phone number through Cloudflare SIP dial-in (beta) | [Phone calls on Cloudflare](phone-cloudflare.md) |
+| A phone number with transfer, keypad and calling out | [Phone calls on Daily](phone-daily.md) |
+| To run it on a server | [Production](production.md) |
+| Another SFU | [Write your own transport](custom-transport.md) |
+
+To see what runs where first, read [Architecture](architecture.md). For what doesn't work
+yet, read [Limits](limits.md).
