@@ -203,6 +203,28 @@ Twilio's; a transfer may add a one-time Daily SIP REFER fee.
 - **The agent goes quiet**: the SFU closed a socket and the call ended. Start a new one.
 </details>
 
+## Build with it
+
+<details>
+<summary><b>Ideas to start from, or build your own</b></summary>
+
+![Build anything. Your way.](docs/assets/builds.png)
+
+These ideas are only starting points. Build anything of your own with the package: mix
+transports, models and tools however you like, there's no single right way. Build it in your
+own repo with `livekit-any-sfu` as a dependency, then add it to [BUILDS.md](BUILDS.md).
+
+| Idea | One line |
+| --- | --- |
+| [Phone receptionist that transfers to a person](docs/ideas/phone-receptionist.md) | Answers a business's calls and hands callers to a real person |
+| [Call-me-back reminder bot](docs/ideas/call-me-back.md) | Calls people back at the time they asked for |
+| [Same agent on three transports, latency compared](docs/ideas/three-transports.md) | One agent, three media servers, measured side by side |
+| [A new transport: WHIP, Janus or Vonage](docs/ideas/new-transport.md) | Your media server, with an unchanged LiveKit agent |
+| [Live captions and translation](docs/ideas/live-captions.md) | Both sides' words on screen as they speak, in any language (coming in 0.5) |
+| [See-my-screen help desk](docs/ideas/see-my-screen.md) | A support agent that looks at what the user shares (coming in 0.5) |
+
+</details>
+
 ## Develop
 
 ```sh
