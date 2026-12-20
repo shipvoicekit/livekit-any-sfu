@@ -19,7 +19,11 @@ PKG = Path(__file__).resolve().parents[2] / "src" / "livekit_any_sfu"
 PAGES = [
     ("core", "livekit_any_sfu", PKG / "__init__.py"),
     ("runner", "livekit_any_sfu.runner", PKG / "runner.py"),
-    ("cloudflare", "livekit_any_sfu.transports.cloudflare", PKG / "transports/cloudflare/__init__.py"),
+    (
+        "cloudflare",
+        "livekit_any_sfu.transports.cloudflare",
+        PKG / "transports/cloudflare/__init__.py",
+    ),
     ("daily", "livekit_any_sfu.transports.daily", PKG / "transports/daily/__init__.py"),
 ]
 
@@ -48,7 +52,12 @@ def md(doc: str | None) -> str:
                 block.pop(0)
             out += ["", "```python", *block, "```", ""]
             continue
-        if line.startswith("    ") and (not out or not out[-1].startswith("    ")) and out and out[-1] == "":
+        if (
+            line.startswith("    ")
+            and (not out or not out[-1].startswith("    "))
+            and out
+            and out[-1] == ""
+        ):
             # an indented block after a blank line: a diagram or example, keep it as code
             block = []
             while i < len(lines) and (not lines[i].strip() or lines[i].startswith("    ")):
@@ -78,7 +87,9 @@ def split_top(s: str) -> list[str]:
             cur += ch
     if cur.strip():
         out.append(cur.strip())
-    return [re.sub(r"(?<=[\w\])'\"])=(?=\S)", " = ", p) if ":" in p.split("=")[0] else p for p in out]
+    return [
+        re.sub(r"(?<=[\w\])'\"])=(?=\S)", " = ", p) if ":" in p.split("=")[0] else p for p in out
+    ]
 
 
 def args_of(fn: ast.FunctionDef | ast.AsyncFunctionDef, drop_self: bool) -> str:
@@ -134,7 +145,14 @@ def describe_class(cls: ast.ClassDef) -> dict:
                 deco = {ast.unparse(d) for d in node.decorator_list}
                 if "property" in deco:
                     ret = f": {ast.unparse(node.returns)}" if node.returns is not None else ""
-                    members.append({"kind": "property", "name": node.name, "signature": f"{node.name}{ret}", "doc": md(ast.get_docstring(node))})
+                    members.append(
+                        {
+                            "kind": "property",
+                            "name": node.name,
+                            "signature": f"{node.name}{ret}",
+                            "doc": md(ast.get_docstring(node)),
+                        }
+                    )
                 else:
                     m = describe_fn(node, drop_self=True)
                     if "classmethod" in deco:
@@ -164,10 +182,19 @@ def defs_in(path: Path) -> dict[str, dict]:
             found[node.name] = describe_class(node)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             found[node.name] = describe_fn(node)
-        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+        elif (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+        ):
             name = node.targets[0].id
             if name.isupper():
-                found[name] = {"kind": "constant", "name": name, "signature": f"{name} = {ast.unparse(node.value)}", "doc": ""}
+                found[name] = {
+                    "kind": "constant",
+                    "name": name,
+                    "signature": f"{name} = {ast.unparse(node.value)}",
+                    "doc": "",
+                }
     return found
 
 
@@ -177,11 +204,15 @@ def page(slug: str, module: str, path: Path) -> dict:
     exported = None
     sources: dict[str, Path] = {}
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "__all__" for t in node.targets):
+        if isinstance(node, ast.Assign) and any(
+            getattr(t, "id", "") == "__all__" for t in node.targets
+        ):
             exported = [ast.literal_eval(e) for e in node.value.elts]
         if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
             for alias in node.names:
-                sources[alias.asname or alias.name] = path.parent / (node.module.replace(".", "/") + ".py")
+                sources[alias.asname or alias.name] = path.parent / (
+                    node.module.replace(".", "/") + ".py"
+                )
     local = defs_in(path)
     if exported is None:
         # no __all__: the public classes (the module's helpers for its own transports stay out)

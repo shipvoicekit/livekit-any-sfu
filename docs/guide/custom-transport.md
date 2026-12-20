@@ -8,10 +8,10 @@ A transport is a small class. Your agent, `CallRunner` and the audio classes do 
 
 ```python
 class Transport(Protocol):
-    audio_input: PcmAudioInput     # caller audio, pushed in by you
-    audio_output: PcmAudioOutput   # agent audio, handed to your send function
+    audio_input: PcmAudioInput  # caller audio, pushed in by you
+    audio_output: PcmAudioOutput  # agent audio, handed to your send function
     stats: CallStats
-    closed: asyncio.Event          # set it when the SFU side ends the call
+    closed: asyncio.Event  # set it when the SFU side ends the call
 
     async def aclose(self) -> None: ...
 ```

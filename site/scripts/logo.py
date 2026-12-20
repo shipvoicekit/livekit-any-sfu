@@ -38,7 +38,8 @@ def arm(angle: float, width: float, fill: str) -> str:
     r = width / 2
     # a capsule from the centre to the arm's end, drawn upright and rotated about the centre
     return (
-        f'<rect x="{128 - r:g}" y="{128 - ARM_LEN - r:g}" width="{width:g}" height="{ARM_LEN + width:g}" '
+        f'<rect x="{128 - r:g}" y="{128 - ARM_LEN - r:g}" '
+        f'width="{width:g}" height="{ARM_LEN + width:g}" '
         f'rx="{r:g}" fill="{fill}" transform="rotate({90 - angle:g} 128 128)"/>'
     )
 
@@ -55,7 +56,9 @@ def svg(body: str, w: int, h: int, title: str = "livekit-any-sfu") -> str:
     )
 
 
-def wordmark(text: str, size: float, x0: float, baseline: float, tracking: float) -> list[tuple[str, str]]:
+def wordmark(
+    text: str, size: float, x0: float, baseline: float, tracking: float
+) -> list[tuple[str, str]]:
     """Paths for each glyph of ``text`` (Inter 600), as (path data, character)."""
     var = TTFont(io.BytesIO(FONT.read_bytes()))
     font = instantiateVariableFont(var, {"wght": 600})
@@ -73,12 +76,16 @@ def wordmark(text: str, size: float, x0: float, baseline: float, tracking: float
     names = font.getGlyphOrder()
     scale = size / upem
     out, pen_x = [], 0.0
-    for info, pos in zip(b.glyph_infos, b.glyph_positions):
+    for info, pos in zip(b.glyph_infos, b.glyph_positions, strict=True):
         pen = SVGPathPen(glyphset)
         tx = x0 + (pen_x + pos.x_offset) * scale
         # font units are y-up; flip to SVG's y-down at the baseline
         glyphset[names[info.codepoint]].draw(TransformPen(pen, (scale, 0, 0, -scale, tx, baseline)))
-        d = re.sub(r"-?\d+\.\d+", lambda m: f"{float(m.group()):.1f}".rstrip("0").rstrip("."), pen.getCommands())
+        d = re.sub(
+            r"-?\d+\.\d+",
+            lambda m: f"{float(m.group()):.1f}".rstrip("0").rstrip("."),
+            pen.getCommands(),
+        )
         out.append((d, text[info.cluster]))
         pen_x += pos.x_advance + tracking * upem
     return out, x0 + pen_x * scale
@@ -88,7 +95,9 @@ def lockup(ink: str) -> tuple[str, int]:
     glyphs, end = wordmark("livekit-any-sfu", 112, 296, 170, -0.02)
     green = set(range(8, 11))  # "any"
     paths = "".join(
-        f'<path fill="{GREEN if i in green else ink}" d="{d}"/>' for i, (d, _) in enumerate(glyphs) if d
+        f'<path fill="{GREEN if i in green else ink}" d="{d}"/>'
+        for i, (d, _) in enumerate(glyphs)
+        if d
     )
     w = math.ceil(end + 8)
     return f'{mark(ink)}<g id="wordmark">{paths}</g>', w
@@ -101,15 +110,17 @@ def main() -> None:
         body, w = lockup(ink)
         (OUT / f"lockup-{mode}.svg").write_text(svg(body, w, 256))
     # Favicon: follows the browser's colour scheme; thicker arms so it holds at 16 px.
-    fav = (
-        '<style>.i{fill:#0a0a0a}@media (prefers-color-scheme:dark){.i{fill:#fff}}</style>'
-        + mark("currentColor", 48).replace('fill="currentColor"', 'class="i"')
-    )
+    fav = "<style>.i{fill:#0a0a0a}@media (prefers-color-scheme:dark){.i{fill:#fff}}</style>" + mark(
+        "currentColor", 48
+    ).replace('fill="currentColor"', 'class="i"')
     (OUT / "favicon.svg").write_text(svg(fav, 256, 256))
     # Small cut and app tile, rendered to PNG by the site's screenshot step.
     (OUT / "mark-small-light.svg").write_text(svg(mark(INK["light"], 48), 256, 256))
     (OUT / "mark-small-dark.svg").write_text(svg(mark(INK["dark"], 48), 256, 256))
-    tile = f'<rect width="256" height="256" fill="#0a0a0a"/><g transform="translate(38.4 38.4) scale(.7)">{mark("#ffffff", 44)}</g>'
+    tile = (
+        '<rect width="256" height="256" fill="#0a0a0a"/>'
+        f'<g transform="translate(38.4 38.4) scale(.7)">{mark("#ffffff", 44)}</g>'
+    )
     (OUT / "app-icon.svg").write_text(svg(tile, 256, 256))
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
