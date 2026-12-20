@@ -1,7 +1,5 @@
 # Call-me-back reminder bot
 
-**Transport:** your choice. **Difficulty:** Intermediate.
-
 ## The problem
 
 People ask to be called back at a time that suits them. A voice agent should make that call
@@ -19,4 +17,5 @@ on time, remember why the person asked, and help them or connect them to someone
 - The person can move the callback by saying a new time.
 - A text the day before, as a reminder.
 
-How you put it together is up to you.
+How you build it is up to you. Share what you learnt when you add it to
+[BUILDS.md](../../BUILDS.md).

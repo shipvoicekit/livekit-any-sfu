@@ -1,7 +1,5 @@
 # Same agent on three transports, latency compared
 
-**Transport:** LiveKit, Cloudflare and Daily. **Difficulty:** Intermediate.
-
 ## The problem
 
 Which media server gives the fastest voice agent from where you are? Run one agent on all
@@ -18,4 +16,5 @@ three and measure.
 - Measure from two or three places in the world.
 - Add phone calls to the comparison.
 
-How you put it together is up to you.
+How you build it is up to you. Share what you learnt when you add it to
+[BUILDS.md](../../BUILDS.md).

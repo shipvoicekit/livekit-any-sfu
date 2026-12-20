@@ -1,6 +1,6 @@
 # Live captions and translation
 
-**Transport:** your choice. **Difficulty:** coming in 0.5.
+Needs livekit-any-sfu 0.5, coming soon.
 
 ## The problem
 
@@ -19,4 +19,5 @@ another.
 - A saved transcript when the call ends.
 - Two people with different languages talking through the agent.
 
-How you put it together is up to you.
+How you build it is up to you. Share what you learnt when you add it to
+[BUILDS.md](../../BUILDS.md).

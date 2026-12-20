@@ -1,7 +1,5 @@
 # A new transport: WHIP, Janus or Vonage
 
-**Transport:** yours. **Difficulty:** Advanced.
-
 ## The problem
 
 The package runs LiveKit agents on Cloudflare and Daily. Teams on other media servers
@@ -21,4 +19,5 @@ server, and run an unchanged LiveKit agent on it.
 - Phone calls, if your media server has SIP.
 - Propose it upstream with the "New transport" issue form.
 
-How you put it together is up to you.
+How you build it is up to you. Share what you learnt when you add it to
+[BUILDS.md](../../BUILDS.md).

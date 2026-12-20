@@ -1,7 +1,5 @@
 # Phone receptionist that transfers to a person
 
-**Transport:** your choice. **Difficulty:** Starter.
-
 ## The problem
 
 A small business misses calls. It wants a voice agent that answers every call, handles the
@@ -22,4 +20,5 @@ they ask for one or the agent can't help.
 - Only transfer during opening hours; take a message otherwise.
 - Tell the person who is calling and why, before they pick up.
 
-How you put it together is up to you.
+How you build it is up to you. Share what you learnt when you add it to
+[BUILDS.md](../../BUILDS.md).

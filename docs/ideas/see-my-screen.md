@@ -1,6 +1,6 @@
 # See-my-screen help desk
 
-**Transport:** your choice. **Difficulty:** coming in 0.5.
+Needs livekit-any-sfu 0.5, coming soon.
 
 ## The problem
 
@@ -19,4 +19,5 @@ that.
 - The agent asks the user to point the camera at something specific.
 - A short written summary of the fix after the call.
 
-How you put it together is up to you.
+How you build it is up to you. Share what you learnt when you add it to
+[BUILDS.md](../../BUILDS.md).
