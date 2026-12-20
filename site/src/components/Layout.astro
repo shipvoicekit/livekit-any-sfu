@@ -1,16 +1,19 @@
 ---
 import '../styles/global.css';
+import { home, ideas, VERSION } from '../lib';
 
 interface Props {
   title: string;
   description: string;
   path: string;
-  current?: 'home' | 'builds' | 'ideas';
+  /** The page's name in the mobile menu. */
+  label: string;
 }
-const { title, description, path, current } = Astro.props;
+const { title, description, path, label } = Astro.props;
 const site = Astro.site!;
 const canonical = new URL(path, site).href;
 const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
+const here = (p: string) => (path === p ? 'page' : undefined);
 ---
 
 <!doctype html>
@@ -22,7 +25,7 @@ const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0a0a0a" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="livekit-any-sfu" />
     <meta property="og:title" content={title} />
@@ -33,27 +36,67 @@ const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
     <meta name="twitter:image" content={new URL('/og.png', site).href} />
   </head>
   <body>
-    <header class="top">
-      <div class="top-inner">
-        <a class="mark" href="/">livekit-any-sfu</a>
-        <nav class="nav" aria-label="Site">
-          <a href="/" aria-current={current === 'home' ? 'page' : undefined}>Docs</a>
-          <a href="/builds/" aria-current={current === 'builds' ? 'page' : undefined}>Builds</a>
-          <a href="/ideas/" aria-current={current === 'ideas' ? 'page' : undefined}>Ideas</a>
-          <a class="gh" href={GH}>GitHub</a>
+    <header class="header">
+      <div class="header-inner">
+        <a class="wordmark" href="/">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#2bd46e"></rect></svg>
+          livekit-any-sfu
+        </a>
+        <nav class="header-links" aria-label="External">
+          <span class="version hide-sm">v{VERSION}</span>
+          <a class="hide-sm" href="https://pypi.org/project/livekit-any-sfu/">PyPI</a>
+          <a href={GH}>GitHub</a>
         </nav>
       </div>
     </header>
-    <main>
-      <slot />
-    </main>
-    <footer class="foot">
-      <div class="foot-inner">
-        <span>livekit-any-sfu, Apache-2.0</span>
-        <a href={GH}>GitHub</a>
-        <a href="https://pypi.org/project/livekit-any-sfu/">PyPI</a>
+
+    <div class="layout">
+      <details class="menu">
+        <summary><span>{label}</span></summary>
+        <nav class="sidebar" aria-label="Site">
+          <h2>Docs</h2>
+          <ul>
+            <li><a href="/" aria-current={here('/')}>Overview</a></li>
+          </ul>
+          <h2>Community</h2>
+          <ul>
+            <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
+            <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
+          </ul>
+        </nav>
+      </details>
+      <nav class="sidebar" aria-label="Site">
+        <h2>Docs</h2>
+        <ul>
+          <li><a href="/" aria-current={here('/')}>Overview</a></li>
+          {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`}>{h.text}</a></li>)}
+        </ul>
+        <h2>Community</h2>
+        <ul>
+          <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
+          <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
+          {
+            ideas.map((i) => (
+              <li class="sub">
+                <a href={`/ideas/${i.slug}/`} aria-current={here(`/ideas/${i.slug}/`)}>
+                  {i.title}
+                  {i.soon && <span class="soon">0.5</span>}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+      <main class="content">
+        <slot />
+      </main>
+    </div>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>Apache-2.0. Made by Mahimai Raja J.</span>
         <a href={`${GH}/blob/main/CONTRIBUTING.md`}>Contributing</a>
-        <span>By Mahimai Raja J</span>
+        <a href={`${GH}/discussions`}>Discussions</a>
       </div>
     </footer>
   </body>

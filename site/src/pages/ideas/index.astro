@@ -3,25 +3,22 @@ import Layout from '../../components/Layout.astro';
 import { ideas, ideasIndex } from '../../lib';
 ---
 
-<Layout title="Ideas to build: livekit-any-sfu" description={ideasIndex.summary} path="/ideas/" current="ideas">
-  <div class="wide">
-    <p class="eyebrow">Builds</p>
-    <h1 class="title">{ideasIndex.title}</h1>
-    <div class="prose lede" set:html={ideasIndex.html} />
-    <div class="cards">
-      {
-        ideas.map((i) => (
-          <a class:list={['card', { soon: i.soon }]} href={`/ideas/${i.slug}/`}>
-            {i.soon && <span class="tag">Coming in 0.5</span>}
-            <h3>{i.title}</h3>
-            <p>{i.oneLine}</p>
+<Layout title="Ideas to build: livekit-any-sfu" description={ideasIndex.summary} path="/ideas/" label="Ideas to build">
+  <h1 class="page-title">{ideasIndex.title}</h1>
+  <div class="prose" set:html={ideasIndex.html} />
+  <ul class="idea-list">
+    {
+      ideas.map((i) => (
+        <li>
+          <a href={`/ideas/${i.slug}/`}>
+            <span class="name">
+              {i.title}
+              {i.soon && <span class="soon">Coming in 0.5</span>}
+            </span>
+            <span class="line">{i.oneLine}</span>
           </a>
-        ))
-      }
-      <a class="card own" href="/builds/">
-        <h3>+ your own idea</h3>
-        <p>Build anything with the package and add it to the Builds list.</p>
-      </a>
-    </div>
-  </div>
+        </li>
+      ))
+    }
+  </ul>
 </Layout>

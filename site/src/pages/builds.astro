@@ -1,26 +1,19 @@
 ---
 import Layout from '../components/Layout.astro';
-import { builds, ISSUE_FORM } from '../lib';
+import { builds, ISSUE_FORM, EDIT } from '../lib';
 ---
 
-<Layout title="Builds: livekit-any-sfu" description={builds.summary} path="/builds/" current="builds">
-  <div class="shell">
-    <p class="eyebrow">livekit-any-sfu</p>
-    <h1 class="title">Builds</h1>
-    <div class="actions">
-      <a class="btn" href={ISSUE_FORM}>Add your build</a>
-      <a class="btn ghost" href="/ideas/">Looking for an idea?</a>
-    </div>
-  </div>
-  <article class="shell prose" set:html={builds.html} />
+<Layout title="Builds: livekit-any-sfu" description={builds.summary} path="/builds/" label="Builds">
+  <h1 class="page-title">{builds.title}</h1>
+  <article class="prose" set:html={builds.html} />
   {
     builds.count === 0 && (
-      <div class="shell">
-        <div class="note">
-          <p>No builds listed yet. Yours can be the first.</p>
-          <a class="btn" href={ISSUE_FORM}>Add your build</a>
-        </div>
+      <div class="empty">
+        <h3>No builds yet</h3>
+        <p>Built something with livekit-any-sfu? Add it and it shows up here.</p>
+        <a class="button" href={ISSUE_FORM}>Add your build</a>
       </div>
     )
   }
+  <p class="edit"><a href={EDIT('BUILDS.md')}>Edit this page on GitHub</a></p>
 </Layout>

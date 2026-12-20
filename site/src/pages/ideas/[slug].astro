@@ -11,20 +11,13 @@ export function getStaticPaths() {
 const { idea, prev, next } = Astro.props as { idea: Idea; prev?: Idea; next?: Idea };
 ---
 
-<Layout title={`${idea.title}: livekit-any-sfu`} description={idea.summary} path={`/ideas/${idea.slug}/`} current="ideas">
-  <div class="shell">
-    <p class="eyebrow"><a href="/ideas/" style="color: inherit; text-decoration: none">Ideas</a></p>
-    <h1 class="title">{idea.title}</h1>
-  </div>
-  <article class="shell prose" set:html={idea.html} />
-  <div class="shell">
-    <div class="actions" style="margin-top: 1.5rem">
-      <a class="btn" href="/builds/">Built it? Add it to Builds</a>
-      <a class="btn ghost" href={EDIT(`docs/ideas/${idea.slug}.md`)}>Edit this page</a>
-    </div>
-    <nav class="pager" aria-label="More ideas">
-      {prev ? <a href={`/ideas/${prev.slug}/`}>Previous: {prev.title}</a> : <span />}
-      {next ? <a href={`/ideas/${next.slug}/`}>Next: {next.title}</a> : <a href="/ideas/">All ideas</a>}
-    </nav>
-  </div>
+<Layout title={`${idea.title}: livekit-any-sfu`} description={idea.summary} path={`/ideas/${idea.slug}/`} label={idea.title}>
+  <p class="breadcrumb"><a href="/ideas/">Ideas to build</a></p>
+  <h1 class="page-title">{idea.title}</h1>
+  <article class="prose" set:html={idea.html} />
+  <p class="edit"><a href={EDIT(`docs/ideas/${idea.slug}.md`)}>Edit this page on GitHub</a></p>
+  <nav class="page-foot" aria-label="More ideas">
+    {prev ? <a href={`/ideas/${prev.slug}/`}><small>Previous</small><span>{prev.title}</span></a> : <span />}
+    {next ? <a class="next" href={`/ideas/${next.slug}/`}><small>Next</small><span>{next.title}</span></a> : <a class="next" href="/builds/"><small>Next</small><span>Builds</span></a>}
+  </nav>
 </Layout>

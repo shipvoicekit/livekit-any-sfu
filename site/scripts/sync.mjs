@@ -50,7 +50,19 @@ function render(relFile, transform = (x) => x) {
   const summary = para.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim();
   // The body without its own H1: the layout prints the title.
   html = html.replace(/^<h1[^>]*>[\s\S]*?<\/h1>\n?/, '');
-  return { html, title, summary };
+  // GitHub-style ids on h2 and h3, so README anchors work and the sidebar can list sections.
+  const toc = [];
+  const seen = new Map();
+  html = html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, level, inner) => {
+    const text = inner.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+    let id = text.toLowerCase().trim().replace(/[^\w\- ]/g, '').replace(/ /g, '-');
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    if (n) id = `${id}-${n}`;
+    if (level === '2') toc.push({ id, text });
+    return `<h${level} id="${id}">${inner}</h${level}>`;
+  });
+  return { html, title, summary, toc };
 }
 
 const ideaFiles = readdirSync(resolve(repo, 'docs/ideas'))
@@ -73,7 +85,10 @@ const ideas = ideaFiles
 const buildsSrc = readFileSync(resolve(repo, 'BUILDS.md'), 'utf8');
 const buildRows = buildsSrc.split('\n').filter((l) => /^\| /.test(l) && !/^\| (Date|---)/.test(l)).length;
 
+const version = (readFileSync(resolve(repo, 'src/livekit_any_sfu/__init__.py'), 'utf8').match(/__version__ = "([^"]+)"/) || [])[1] ?? '';
+
 const content = {
+  version,
   home: render('README.md'),
   builds: { ...render('BUILDS.md'), count: buildRows },
   // The index page shows its table as cards, so its HTML is the text around the table.
