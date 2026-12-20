@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Cloudflare: an optional WebRTC connection for the agent. With `CF_TRANSPORT=webrtc` and the
+  `webrtc` extra, the agent joins Cloudflare Realtime SFU as a WebRTC peer itself (aiortc),
+  with no WebSocket adapters and no public URL. Browser audio calls only for now; phone
+  calls and video are not built for it yet and stay on the WebSocket adapters, which remain
+  the default. A new docs page compares the two
+  with measurements.
 - Docs at [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev): a guide in `docs/guide`
   (get started, transports, phone calls, guides, reference) with a generated API reference,
   plus Builds and ideas to build. The README is shorter and links to it, and the project has

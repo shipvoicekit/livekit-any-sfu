@@ -99,6 +99,12 @@ def run_app(
         asyncio.run(_phone_setup(app_id, app_secret, public_url, rotate="--rotate" in sys.argv[2:]))
         return
     phone = PhoneConfig.from_env()
+    if os.environ.get("CF_TRANSPORT") == "webrtc":
+        # the agent dials Cloudflare itself: no adapter dials in, so no public URL needed
+        tunnel, public_url = False, public_url or f"http://localhost:{port}"
+        if phone is not None:
+            logger.warning("phone calls need CF_TRANSPORT=ws; not answering them")
+            phone = None
 
     async def make_app(url: str) -> web.Application:
         return create_app(
@@ -155,10 +161,14 @@ def create_app(
     sfu: RealtimeSFU | None = None,
     phone: PhoneConfig | None = None,
     sync_webhook: bool = True,
+    transport: str | None = None,
 ) -> web.Application:
     """The aiohttp app ``run_app`` serves. Use it to mount the agent in your own app, or to
     test with a stand-in ``sfu``. With ``phone``, it also answers that SIP address's calls
     and, if ``sync_webhook``, points the address's webhook at ``public_url`` on startup."""
+    transport = transport or os.environ.get("CF_TRANSPORT", "ws")
+    if transport not in ("ws", "webrtc"):
+        raise ValueError(f"CF_TRANSPORT must be ws or webrtc, not {transport!r}")
     st = _State(server, sfu, public_url.rstrip("/"))
     app = web.Application(middlewares=[_errors])
     app[_STATE] = st
@@ -167,7 +177,13 @@ def create_app(
         if st.sfu is None:
             st.http = aiohttp.ClientSession()
             st.sfu = RealtimeSFU(app_id, app_secret, st.http)
-        st.adapters = CloudflareAdapters(st.sfu, st.public_url)
+        if transport == "webrtc":
+            from .webrtc import CloudflareWebRTC
+
+            st.adapters = CloudflareWebRTC(st.sfu)  # type: ignore[assignment]
+            logger.info("transport: the agent is a WebRTC peer of the SFU (experimental)")
+        else:
+            st.adapters = CloudflareAdapters(st.sfu, st.public_url)
         await st.runner.start()
         if phone is not None:
             st.phone = PhoneLine(

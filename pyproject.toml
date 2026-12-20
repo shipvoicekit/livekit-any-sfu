@@ -43,6 +43,14 @@ dependencies = [
 
 [project.optional-dependencies]
 daily = ["daily-python==0.40.0"]
+webrtc = [
+    "aiortc==1.17.2; python_version >= '3.12'",
+    "aioice==0.15.1; python_version >= '3.12'",
+    "av==19.1.0; python_version >= '3.12'",
+    "pylibsrtp==1.2.0; python_version >= '3.12'",
+    "pyee==16.1.1; python_version >= '3.12'",
+    "google-crc32c==1.9.1; python_version >= '3.12'",
+]
 
 [project.urls]
 Homepage = "https://github.com/shipvoicekit/livekit-any-sfu"
