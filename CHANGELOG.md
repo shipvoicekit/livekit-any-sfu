@@ -12,6 +12,10 @@
   (get started, transports, phone calls, guides, reference) with a generated API reference,
   plus Builds and ideas to build. The README is shorter and links to it, and the project has
   a logo.
+- Docs restructured into Start here (introduction, architecture, limits), Guides (browser
+  and phone calls on Cloudflare and on Daily, production, your own transport), Compare and
+  Reference (commands, environment, phone controls, call stats, API), with hand-drawn
+  diagrams. Old page URLs redirect to their new homes.
 
 ## 0.4.0 (2026-12-19)
 
