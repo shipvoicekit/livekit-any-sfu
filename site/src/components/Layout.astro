@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { home, ideas, VERSION } from '../content';
+import { ideas, nav, VERSION } from '../content';
 import { Badge } from '@/components/reui/badge';
 
 interface Props {
@@ -9,14 +9,17 @@ interface Props {
   path: string;
   /** The page's name in the mobile menu. */
   label: string;
+  /** The page's own sections, listed under it in the sidebar and followed by the section spy. */
+  toc?: { id: string; text: string }[];
 }
-const { title, description, path, label } = Astro.props;
+const { title, description, path, label, toc = [] } = Astro.props;
 const site = Astro.site!;
 const canonical = new URL(path, site).href;
 const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
 const here = (p: string) => (path === p ? 'page' : undefined);
-// Two tabs: Docs is the overview, everything else lives under Community.
-const tab = path === '/' ? 'docs' : 'community';
+// Two tabs: Builds and Ideas live under Community, everything else is Docs.
+const tab = /^\/(builds|ideas)\//.test(path) ? 'community' : 'docs';
+const sections = toc.filter((h) => h.text !== 'Credits');
 ---
 
 <!doctype html>
@@ -63,10 +66,25 @@ const tab = path === '/' ? 'docs' : 'community';
         <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'}>
           {
             tab === 'docs' ? (
-              <ul>
-                <li><a href="/" aria-current={here('/')}>Overview</a></li>
-                {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
-              </ul>
+<div class="groups">
+                {nav.map((g) => (
+                  <div class="group">
+                    <h2>{g.group}</h2>
+                    <ul>
+                      {g.items.map((i) => (
+                        <li>
+                          <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link']}>{i.title}</a>
+                          {i.href === path && sections.length > 1 && (
+                            <ul class="sections">
+                              {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
             ) : (
               <ul>
                 <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
@@ -77,13 +95,28 @@ const tab = path === '/' ? 'docs' : 'community';
           }
         </nav>
       </details>
-      <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'} data-spy={path === '/' ? '' : undefined}>
+      <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'} data-spy={tab === 'docs' && sections.length > 1 ? '' : undefined}>
         {
           tab === 'docs' ? (
-            <ul>
-              <li><a href="/" aria-current={here('/')}>Overview</a></li>
-              {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
-            </ul>
+<div class="groups">
+                {nav.map((g) => (
+                  <div class="group">
+                    <h2>{g.group}</h2>
+                    <ul>
+                      {g.items.map((i) => (
+                        <li>
+                          <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link']}>{i.title}</a>
+                          {i.href === path && sections.length > 1 && (
+                            <ul class="sections">
+                              {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
           ) : (
             <ul>
               <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
@@ -108,13 +141,14 @@ const tab = path === '/' ? 'docs' : 'community';
     </div>
 
     {
-      path === '/' && (
+      tab === 'docs' && sections.length > 1 && (
         <script is:inline>
-          // Section spy for the overview: the sidebar marks the README section you are reading.
+          // Section spy: the sidebar marks the section of this page you are reading.
           (function () {
             var nav = document.querySelector('.sidebar[data-spy]');
             if (!nav) return;
-            var overview = nav.querySelector('a[href="/"]');
+            var overview = nav.querySelector('a[aria-current="page"]');
+            var pageName = overview ? overview.textContent.trim() : '';
             var links = Array.prototype.slice.call(nav.querySelectorAll('a[data-section]'));
             var heads = links
               .map(function (a) { return document.getElementById(a.dataset.section); })
@@ -150,7 +184,7 @@ const tab = path === '/' ? 'docs' : 'community';
               var hash = id ? '#' + id : '';
               if (ready && location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
               // The phone menu's label names the section too.
-              if (label) label.textContent = id ? names[id] : 'Overview';
+              if (label) label.textContent = id ? names[id] : pageName;
             }
             // A clicked entry stays marked until the reader scrolls on their own, so a short last
             // section that can never reach the top still shows as the one they picked.
@@ -187,6 +221,33 @@ const tab = path === '/' ? 'docs' : 'community';
         </script>
       )
     }
+
+    <script is:inline>
+      // Tab sets (Quickstart's SFU switch). Without JS every panel shows, each under its heading.
+      document.querySelectorAll('[data-tabset]').forEach(function (set) {
+        var list = set.querySelector('[role="tablist"]');
+        var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+        var panels = Array.prototype.slice.call(set.querySelectorAll('[role="tabpanel"]'));
+        list.hidden = false;
+        set.classList.add('is-js');
+        function select(i, focus) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false');
+            t.tabIndex = n === i ? 0 : -1;
+            panels[n].hidden = n !== i;
+          });
+          if (focus) tabs[i].focus();
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () { select(i, false); });
+          t.addEventListener('keydown', function (e) {
+            var k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+            if (k) { e.preventDefault(); select((i + k + tabs.length) % tabs.length, true); }
+          });
+        });
+        select(0, false);
+      });
+    </script>
 
     <footer class="footer">
       <div class="footer-inner">

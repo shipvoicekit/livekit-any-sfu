@@ -2,29 +2,51 @@
 import Code from './Code';
 import { highlightCode } from '@/components/reui/code-block/code-block-highlight';
 
-type Part = { type: 'html'; html: string } | { type: 'code'; language: string; code: string };
+type Part =
+  | { type: 'html'; html: string }
+  | { type: 'code'; language: string; code: string; lines?: unknown }
+  | { type: 'tabs'; tabs: { id: string; label: string; parts: Part[] }[] };
 interface Props {
   parts: Part[];
   class?: string;
+  /** Set when rendering a tab's contents inside another Prose. */
+  nested?: boolean;
 }
-const { parts, class: className } = Astro.props;
+const { parts, class: className, nested = false } = Astro.props;
+const lang = (l: string) => (l === 'sh' ? 'bash' : l) || undefined;
 // Highlight every block once, at build time, with the site's dark theme on both sides.
 const rendered = await Promise.all(
   parts.map(async (p) =>
     p.type === 'code'
-      ? { ...p, lines: await highlightCode(p.code, { language: p.language || undefined, themes: { light: 'github-dark', dark: 'github-dark' } }) }
+      ? { ...p, lines: await highlightCode(p.code, { language: lang(p.language), themes: { light: 'github-dark', dark: 'github-dark' } }) }
       : p,
   ),
 );
 ---
 
-<div class:list={['prose', className]}>
+<div class:list={[!nested && 'prose', className]}>
   {
     rendered.map((p) =>
       p.type === 'html' ? (
         <Fragment set:html={p.html} />
+      ) : p.type === 'code' ? (
+        <Code client:visible code={p.code} language={lang(p.language)} lines={(p as any).lines} />
       ) : (
-        <Code client:visible code={p.code} language={p.language || undefined} lines={(p as any).lines} />
+        <div class="tabset" data-tabset>
+          <div class="tabset-list" role="tablist" hidden>
+            {p.tabs.map((t, i) => (
+              <button type="button" role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {p.tabs.map((t, i) => (
+            <section class="tabset-panel" role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} data-label={t.label} data-first={i === 0 ? '' : undefined}>
+              <h3 class="tabset-heading">{t.label}</h3>
+              <Astro.self parts={t.parts} nested />
+            </section>
+          ))}
+        </div>
       ),
     )
   }

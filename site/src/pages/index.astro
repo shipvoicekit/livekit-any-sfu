@@ -1,16 +1,12 @@
 ---
-import Layout from '../components/Layout.astro';
-import Prose from '../components/Prose.astro';
-import { home, EDIT } from '../content';
+import DocPage from '../components/DocPage.astro';
+import { guide } from '../content';
 ---
 
-<Layout
-  title="livekit-any-sfu: run your LiveKit agent on any SFU"
-  description="Run LiveKit Agents on the media server you already use: Daily, Cloudflare Realtime SFU, phone calls through Twilio. Your agent code doesn't change."
+<DocPage
+  page={guide.introduction}
   path="/"
-  label="Overview"
->
-  <h1 class="page-title">livekit-any-sfu</h1>
-  <Prose parts={home.parts} />
-  <p class="edit"><a href={EDIT('README.md')}>Edit this page on GitHub</a></p>
-</Layout>
+  file="docs/guide/introduction.md"
+  title="livekit-any-sfu: run your LiveKit agent on any SFU"
+  description="Run LiveKit Agents on the media server you already use: Cloudflare Realtime SFU, Daily, phone calls through Twilio. Your agent code doesn't change."
+/>

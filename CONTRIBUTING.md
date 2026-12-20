@@ -35,8 +35,9 @@ The tests never touch a real SFU, phone network or model. They use fakes for the
    frames a `PcmAudioOutput` gives you.
 3. Write `run_app(server)` that calls `CallRunner(server).spawn_call(call_id, transport)` for
    each call.
-4. Add tests with a fake of the SFU, an example under `examples/<name>/`, and a column in the
-   README's comparison table.
+4. Add tests with a fake of the SFU, an example under `examples/<name>/`, a page under
+   [docs/guide](docs/guide/README.md) and a column in the table in
+   [docs/guide/media.md](docs/guide/media.md).
 
 Open an issue with the "New transport" form first if you'd like to talk the design through.
 
@@ -55,8 +56,8 @@ Never paste API keys, phone tokens or anyone's phone number into an issue, PR or
 
 - One topic per PR. Keep the diff small and the commit messages plain: what changed and why.
 - Add a line under `## Unreleased` in `CHANGELOG.md` for anything a user would notice.
-- Update the README or the example when behaviour or settings change. Keep the README short;
-  details go inside its collapsed sections.
+- Update the docs in [docs/guide](docs/guide/README.md) or the example when behaviour or
+  settings change. Keep the README short; details go in the docs.
 - `uv run pytest` and `uv run ruff check .` pass.
 
 ## Releases
