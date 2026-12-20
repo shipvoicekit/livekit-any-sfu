@@ -8,7 +8,8 @@ page says what each one does, what we measured, and which one to use.
 | How the agent connects | Cloudflare dials your server's WebSocket endpoints | the agent dials Cloudflare as a WebRTC peer (aiortc) |
 | What travels to the agent | 48 kHz stereo PCM over TCP, JPEG video at about 1 fps | Opus over UDP |
 | Public URL needed | yes (`PUBLIC_URL` or a tunnel) | no |
-| Phone calls | yes | not yet |
+| Phone calls | yes | not built yet |
+| Video | about 1 JPEG a second, decoded by Cloudflare | not built yet |
 | Extra install | none | `pip install "livekit-any-sfu[webrtc]"` (Python 3.12 or newer) |
 
 ## Why there are two
@@ -70,10 +71,15 @@ What the numbers say:
 - **Browser calls on Cloudflare: use WebRTC.** It answers sooner, needs no public URL, and
   moves about 1/40th of the audio bandwidth. The extra CPU is small next to speech-to-text,
   the LLM and text-to-speech.
-- **Phone calls, or the tightest CPU budget: use the WebSocket adapters.** Phone calls need
-  them today, and they use the least CPU per call.
-- **Video:** the WebSocket adapters give you about one JPEG a second, which is all a vision
-  model needs. The WebRTC path carries audio only for now.
+- **Phone calls, or the tightest CPU budget: use the WebSocket adapters.** They use the least
+  CPU per call, and phone calls run only on them today.
+- **Video:** use the WebSocket adapters. Cloudflare decodes the camera and sends about one
+  JPEG a second, which is all a vision model needs.
+
+These limits are in this code, not in WebRTC. A phone call reaches the SFU as an ordinary
+track, so the agent could pull it over WebRTC just as it does a browser caller; the phone
+code still calls the adapters. The agent could also pull the video track over WebRTC, but
+then it would decode every frame itself in Python, only to keep about one a second.
 
 The default stays `ws` until the WebRTC path has more real calls behind it and handles
 phone calls.
