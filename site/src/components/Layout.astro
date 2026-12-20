@@ -1,0 +1,60 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  current?: 'home' | 'builds' | 'ideas';
+}
+const { title, description, path, current } = Astro.props;
+const site = Astro.site!;
+const canonical = new URL(path, site).href;
+const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#000000" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="livekit-any-sfu" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/og.png', site).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={new URL('/og.png', site).href} />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <a class="mark" href="/">livekit-any-sfu</a>
+        <nav class="nav" aria-label="Site">
+          <a href="/" aria-current={current === 'home' ? 'page' : undefined}>Docs</a>
+          <a href="/builds/" aria-current={current === 'builds' ? 'page' : undefined}>Builds</a>
+          <a href="/ideas/" aria-current={current === 'ideas' ? 'page' : undefined}>Ideas</a>
+          <a class="gh" href={GH}>GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="foot">
+      <div class="foot-inner">
+        <span>livekit-any-sfu, Apache-2.0</span>
+        <a href={GH}>GitHub</a>
+        <a href="https://pypi.org/project/livekit-any-sfu/">PyPI</a>
+        <a href={`${GH}/blob/main/CONTRIBUTING.md`}>Contributing</a>
+        <span>By Mahimai Raja J</span>
+      </div>
+    </footer>
+  </body>
+</html>

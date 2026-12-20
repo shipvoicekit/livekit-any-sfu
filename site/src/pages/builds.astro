@@ -1,0 +1,26 @@
+---
+import Layout from '../components/Layout.astro';
+import { builds, ISSUE_FORM } from '../lib';
+---
+
+<Layout title="Builds: livekit-any-sfu" description={builds.summary} path="/builds/" current="builds">
+  <div class="shell">
+    <p class="eyebrow">livekit-any-sfu</p>
+    <h1 class="title">Builds</h1>
+    <div class="actions">
+      <a class="btn" href={ISSUE_FORM}>Add your build</a>
+      <a class="btn ghost" href="/ideas/">Looking for an idea?</a>
+    </div>
+  </div>
+  <article class="shell prose" set:html={builds.html} />
+  {
+    builds.count === 0 && (
+      <div class="shell">
+        <div class="note">
+          <p>No builds listed yet. Yours can be the first.</p>
+          <a class="btn" href={ISSUE_FORM}>Add your build</a>
+        </div>
+      </div>
+    )
+  }
+</Layout>

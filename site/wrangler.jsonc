@@ -1,0 +1,12 @@
+// anysfu.shipvoice.dev: a static site served from Workers static assets. Nothing runs server-side.
+{
+  "name": "anysfu",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "anysfu.shipvoice.dev", "custom_domain": true }],
+  "previews": {}
+}
