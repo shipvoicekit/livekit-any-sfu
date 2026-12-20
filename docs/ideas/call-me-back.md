@@ -1,17 +1,22 @@
 # Call-me-back reminder bot
 
-**Transport:** Daily + your Twilio number. **Difficulty:** Intermediate.
+**Transport:** your choice. **Difficulty:** Intermediate.
 
 ## The problem
 
-Someone asks to be called back at a time. At that time the agent calls them, reminds them of what they asked about, and offers to connect them to a person.
-
-## Parts of the package it uses
-
-`python agent.py dial +1...` or `POST /daily/twilio/dial/<token>` with `metadata`, read back in the job as `ctx.job.metadata`; LiveKit's `create_sip_participant` and `transfer_sip_participant`; `DAILY_PHONE_ALLOW`.
+People ask to be called back at a time that suits them. A voice agent should make that call
+on time, remember why the person asked, and help them or connect them to someone.
 
 ## What "done" looks like
 
-A scheduled call rings your phone at the set time, the agent knows why it's calling, and a no-answer is recorded and retried once.
+- You ask for a callback, and your phone rings at that time.
+- The agent knows why it's calling.
+- A missed call is noted and tried again once.
+- Your README shows how to run it and has a short recording.
 
-A full page with a diagram is on the way. Want to take this one now? Open an issue and say so.
+## Stretch goals
+
+- The person can move the callback by saying a new time.
+- A text the day before, as a reminder.
+
+How you put it together is up to you.

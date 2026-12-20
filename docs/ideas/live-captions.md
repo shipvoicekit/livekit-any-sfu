@@ -1,17 +1,22 @@
 # Live captions and translation
 
-**Transport:** Cloudflare. **Difficulty:** coming in 0.5.
+**Transport:** your choice. **Difficulty:** coming in 0.5.
 
 ## The problem
 
-Show what both sides say as they speak, or have the agent listen in one language and answer or caption in another.
-
-## Parts of the package it uses
-
-Captions and chat on Cloudflare calls, coming in 0.5
+People who can't hear the call well, or don't share a language, need to read what's said as
+it's said. A voice agent can caption both sides, or listen in one language and answer in
+another.
 
 ## What "done" looks like
 
- the agent's and the caller's words as LiveKit's transcription events, and chat messages into the agent.:A call where the page shows live captions for both sides, and a second mode that translates them.
+- During a call, the page shows both sides' words live.
+- A second mode translates them into a language the user picks.
+- Your README has a short recording.
 
-A full page with a diagram is on the way. Want to take this one now? Open an issue and say so.
+## Stretch goals
+
+- A saved transcript when the call ends.
+- Two people with different languages talking through the agent.
+
+How you put it together is up to you.

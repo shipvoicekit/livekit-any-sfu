@@ -32,6 +32,12 @@ body:
     validations:
       required: true
   - type: input
+    id: how
+    attributes:
+      label: How you built it (optional)
+      description: A few words, so others can see the different approaches.
+      placeholder: Daily + Twilio, Gemini Live, a booking tool
+  - type: input
     id: version
     attributes:
       label: livekit-any-sfu version

@@ -1,17 +1,22 @@
 # See-my-screen help desk
 
-**Transport:** Cloudflare. **Difficulty:** coming in 0.5.
+**Transport:** your choice. **Difficulty:** coming in 0.5.
 
 ## The problem
 
-A support agent that can look at what the user is showing
-
-## Parts of the package it uses
-
- their screen, or a device through their camera.
+Support calls go faster when the helper can see the problem. A voice agent should be able to
+look at what the user shares, their screen or a device through their camera, and help from
+that.
 
 ## What "done" looks like
 
-Video on Cloudflare calls, coming in 0.5: the shared camera or screen reaches the agent as frames, about one a second.:The user shares their screen, asks "what's wrong here?", and the agent answers about what's on it.
+- The user shares their screen and asks "what's wrong here?".
+- The agent answers about what's actually on the screen.
+- Your README has a short recording.
 
-A full page with a diagram is on the way. Want to take this one now? Open an issue and say so.
+## Stretch goals
+
+- The agent asks the user to point the camera at something specific.
+- A short written summary of the fix after the call.
+
+How you put it together is up to you.
