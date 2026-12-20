@@ -1,4 +1,4 @@
-# Cloudflare
+# Browser calls on Cloudflare
 
 Run your agent on [Cloudflare Realtime SFU](https://developers.cloudflare.com/realtime/sfu/)
 (the Serverless SFU) and talk to it from a browser.
@@ -109,4 +109,4 @@ front of the server has to pass WebSocket upgrades there. For lower-level contro
   upgrades on `/cf-adapter/`.
 - **The agent goes quiet:** the SFU closed a socket and the call ended. Start a new call.
 
-Next: answer a phone number with the same file, on [Phone on Cloudflare](phone-cloudflare.md).
+Next: answer a phone number with the same file, on [Phone calls on Cloudflare](phone-cloudflare.md).

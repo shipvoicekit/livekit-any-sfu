@@ -42,10 +42,10 @@ uv, `uv add livekit-any-sfu` works the same way.
 
 | You want | Read |
 | --- | --- |
-| Browser calls on Cloudflare Realtime SFU | [Cloudflare](cloudflare.md) |
-| Browser calls in a Daily room | [Daily](daily.md) |
-| A phone number through Cloudflare SIP dial-in (beta) | [Phone on Cloudflare](phone-cloudflare.md) |
-| A phone number with transfer, keypad and calling out | [Phone on Daily](phone-daily.md) |
+| Browser calls on Cloudflare Realtime SFU | [Browser calls on Cloudflare](cloudflare.md) |
+| Browser calls in a Daily room | [Browser calls on Daily](daily.md) |
+| A phone number through Cloudflare SIP dial-in (beta) | [Phone calls on Cloudflare](phone-cloudflare.md) |
+| A phone number with transfer, keypad and calling out | [Phone calls on Daily](phone-daily.md) |
 | To run it on a server | [Production](production.md) |
 | Another SFU | [Write your own transport](custom-transport.md) |
 

@@ -1,4 +1,4 @@
-# Daily
+# Browser calls on Daily
 
 Run your agent in a [Daily](https://www.daily.co/) room and talk to it from a browser. The
 agent joins as a participant through daily-python, so there is nothing to host and no public
@@ -65,4 +65,4 @@ leaves, and deletes the room it created.
   `DAILY_ROOM_URL`.
 
 Next: give each phone call a room of its own, with transfer, keypad and calling out, on
-[Phone on Daily](phone-daily.md).
+[Phone calls on Daily](phone-daily.md).

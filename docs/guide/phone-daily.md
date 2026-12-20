@@ -1,4 +1,4 @@
-# Phone on Daily
+# Phone calls on Daily
 
 The Daily transport answers your own Twilio number. Each call gets a new private Daily room
 with SIP dial-in; the agent joins it, Twilio sends the call there, and the room is deleted

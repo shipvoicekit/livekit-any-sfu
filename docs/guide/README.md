@@ -11,10 +11,12 @@ on the site at [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev).
 
 ## Do it
 
-- [Cloudflare](cloudflare.md)
-- [Daily](daily.md)
-- [Phone on Cloudflare](phone-cloudflare.md)
-- [Phone on Daily](phone-daily.md)
+- Cloudflare
+  - [Browser calls](cloudflare.md)
+  - [Phone calls](phone-cloudflare.md)
+- Daily
+  - [Browser calls](daily.md)
+  - [Phone calls](phone-daily.md)
 - [Production](production.md)
 - [Write your own transport](custom-transport.md)
 

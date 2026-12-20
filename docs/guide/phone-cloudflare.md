@@ -1,4 +1,4 @@
-# Phone on Cloudflare
+# Phone calls on Cloudflare
 
 Phone calls on the Cloudflare transport use Cloudflare's
 [SIP dial-in](https://developers.cloudflare.com/realtime/sfu/features/sip/), which is in
@@ -72,4 +72,4 @@ tunnel works too. Each call runs your entrypoint once, with the caller's number 
   when `CF_SIP_CONFIG_ID` and `CF_SIP_SIGNING_SECRET` are set. The provider must sign in with
   `CF_SIP_USERNAME` and `CF_SIP_PASSWORD` over TLS.
 - **A transfer or hang-up does nothing:** Cloudflare SIP dial-in is inbound only for now.
-  Use [Phone on Daily](phone-daily.md) for those.
+  Use [Phone calls on Daily](phone-daily.md) for those.

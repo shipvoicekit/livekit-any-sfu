@@ -19,7 +19,9 @@ const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
 const here = (p: string) => (path === p ? 'page' : undefined);
 // Two top tabs, each with a row of sections under it. The sidebar lists only the current
 // section's pages; the Docs sections come from docs/guide/README.md.
-type Item = { title: string; href: string; code?: boolean; soon?: boolean };
+type Item = { title: string; href: string; code?: boolean; soon?: boolean; under?: string };
+// The umbrella heading goes before the first page under it.
+const headingBefore = (items: Item[], i: number) => (items[i].under && items[i].under !== items[i - 1]?.under ? items[i].under : undefined);
 const learn: { group: string; items: Item[] }[] = [
   { group: 'Builds', items: [{ title: 'Builds', href: '/builds/' }] },
   { group: 'Ideas', items: [{ title: 'Ideas to build', href: '/ideas/' }, ...ideas.map((i) => ({ title: i.title, href: `/ideas/${i.slug}/`, soon: i.soon }))] },
@@ -88,8 +90,10 @@ const single = current.items.length === 1;
               </ul>
             ) : (
               <ul>
-                {current.items.map((i) => (
-                  <li>
+                {current.items.map((i, n) => (
+                  <>
+                  {headingBefore(current.items, n) && <li class="umbrella">{headingBefore(current.items, n)}</li>}
+                  <li class:list={[i.under && 'under']}>
                     <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
                       <span>{i.title}</span>
                       {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
@@ -100,6 +104,7 @@ const single = current.items.length === 1;
                       </ul>
                     )}
                   </li>
+                  </>
                 ))}
               </ul>
             )
@@ -114,8 +119,10 @@ const single = current.items.length === 1;
               </ul>
             ) : (
               <ul>
-                {current.items.map((i) => (
-                  <li>
+                {current.items.map((i, n) => (
+                  <>
+                  {headingBefore(current.items, n) && <li class="umbrella">{headingBefore(current.items, n)}</li>}
+                  <li class:list={[i.under && 'under']}>
                     <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
                       <span>{i.title}</span>
                       {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
@@ -126,6 +133,7 @@ const single = current.items.length === 1;
                       </ul>
                     )}
                   </li>
+                  </>
                 ))}
               </ul>
             )

@@ -86,5 +86,5 @@ if participant.kind == rtc.ParticipantKind.PARTICIPANT_KIND_SIP:
     number = participant.attributes.get("sip.phoneNumber")
 ```
 
-How the call reaches the SFU is on [Phone on Cloudflare](phone-cloudflare.md) and
-[Phone on Daily](phone-daily.md).
+How the call reaches the SFU is on [Phone calls on Cloudflare](phone-cloudflare.md) and
+[Phone calls on Daily](phone-daily.md).

@@ -149,10 +149,14 @@ const nav = [];
 for (const block of guideIndex.split(/^## /m).slice(1)) {
   const [group, ...rest] = block.split('\n');
   const items = [];
-  for (const m of rest.join('\n').matchAll(/^- \[([^\]]+)\]\(([^)]+)\)/gm)) {
-    if (m[2].endsWith('/docs/api/')) {
+  // A bare "- Name" line is an umbrella (an SFU); the indented links under it are its pages.
+  let under;
+  for (const m of rest.join('\n').matchAll(/^(  )?- (?:\[([^\]]+)\]\(([^)]+)\)|(.+))$/gm)) {
+    if (m[4]) { under = m[4].trim(); continue; }
+    if (!m[1]) under = undefined;
+    if (m[3].endsWith('/docs/api/')) {
       for (const p of api) items.push({ title: API_TITLES[p.slug], href: `/docs/api/${p.slug}/`, code: true });
-    } else items.push({ title: m[1], href: rewrite(m[2], 'docs/guide') });
+    } else items.push({ title: m[2], href: rewrite(m[3], 'docs/guide'), ...(under ? { under } : {}) });
   }
   nav.push({ group: group.trim(), items });
 }

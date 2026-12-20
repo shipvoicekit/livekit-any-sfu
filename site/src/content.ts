@@ -2,7 +2,7 @@ import content from './data/content.json';
 
 export type Idea = (typeof content.ideas)[number];
 export type Page = { title: string; summary: string; toc: { id: string; text: string }[]; parts: unknown[] };
-export type NavItem = { title: string; href: string; code?: boolean };
+export type NavItem = { title: string; href: string; code?: boolean; under?: string };
 export const { builds, ideasIndex, ideas, nav, guide, api, changelog, version: VERSION } = content as typeof content & {
   nav: { group: string; items: NavItem[] }[];
 };
