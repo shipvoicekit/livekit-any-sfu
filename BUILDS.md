@@ -20,3 +20,4 @@ anything.
 
 | Date | Builder | Social | Repo | Idea | What I learnt | Version |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | [Mahimai Raja J](https://github.com/mahimairaja) | [X](https://x.com/mahimaica) | [anysfu-transports-compared](https://github.com/mahimairaja/anysfu-transports-compared) | [Same agent on three transports](docs/ideas/three-transports.md) | 20 robot calls each from one 2 vCPU server: LiveKit Cloud was heard at 0.80 s (p50), Cloudflare over WebRTC at 1.22 s and over the WebSocket adapters at 1.44 s. The adapters used the least agent CPU, and every line was answered on all three. | main (9c699e6) |
