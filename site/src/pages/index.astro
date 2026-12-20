@@ -1,14 +1,16 @@
 ---
 import Layout from '../components/Layout.astro';
-import { home, EDIT } from '../lib';
+import Prose from '../components/Prose.astro';
+import { home, EDIT } from '../content';
 ---
 
 <Layout
   title="livekit-any-sfu: run your LiveKit agent on any SFU"
   description="Run LiveKit Agents on the media server you already use: Daily, Cloudflare Realtime SFU, phone calls through Twilio. Your agent code doesn't change."
-  path="/" label="Overview"
+  path="/"
+  label="Overview"
 >
   <h1 class="page-title">livekit-any-sfu</h1>
-  <article class="prose" set:html={home.html} />
+  <Prose parts={home.parts} />
   <p class="edit"><a href={EDIT('README.md')}>Edit this page on GitHub</a></p>
 </Layout>

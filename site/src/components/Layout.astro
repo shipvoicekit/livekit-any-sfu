@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
-import { home, ideas, VERSION } from '../lib';
+import { home, ideas, VERSION } from '../content';
+import { Badge } from '@/components/reui/badge';
 
 interface Props {
   title: string;
@@ -14,10 +15,12 @@ const site = Astro.site!;
 const canonical = new URL(path, site).href;
 const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
 const here = (p: string) => (path === p ? 'page' : undefined);
+// Two tabs: Docs is the overview, everything else lives under Community.
+const tab = path === '/' ? 'docs' : 'community';
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,6 +45,10 @@ const here = (p: string) => (path === p ? 'page' : undefined);
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#2bd46e"></rect></svg>
           livekit-any-sfu
         </a>
+        <nav class="tabs" aria-label="Sections">
+          <a href="/" aria-current={tab === 'docs' ? 'page' : undefined}>Docs</a>
+          <a href="/builds/" aria-current={tab === 'community' ? 'page' : undefined}>Community</a>
+        </nav>
         <nav class="header-links" aria-label="External">
           <span class="version hide-sm">v{VERSION}</span>
           <a class="hide-sm" href="https://pypi.org/project/livekit-any-sfu/">PyPI</a>
@@ -53,39 +60,47 @@ const here = (p: string) => (path === p ? 'page' : undefined);
     <div class="layout">
       <details class="menu">
         <summary><span>{label}</span></summary>
-        <nav class="sidebar" aria-label="Site">
-          <h2>Docs</h2>
-          <ul>
-            <li><a href="/" aria-current={here('/')}>Overview</a></li>
-          </ul>
-          <h2>Community</h2>
-          <ul>
-            <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
-            <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
-          </ul>
+        <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'}>
+          {
+            tab === 'docs' ? (
+              <ul>
+                <li><a href="/" aria-current={here('/')}>Overview</a></li>
+                {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+              </ul>
+            ) : (
+              <ul>
+                <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
+                <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
+                {ideas.map((i) => <li class="sub"><a href={`/ideas/${i.slug}/`} aria-current={here(`/ideas/${i.slug}/`)}>{i.title}</a></li>)}
+              </ul>
+            )
+          }
         </nav>
       </details>
-      <nav class="sidebar" aria-label="Site" data-spy={path === '/' ? '' : undefined}>
-        <h2>Docs</h2>
-        <ul>
-          <li><a href="/" aria-current={here('/')}>Overview</a></li>
-          {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
-        </ul>
-        <h2>Community</h2>
-        <ul>
-          <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
-          <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
-          {
-            ideas.map((i) => (
-              <li class="sub">
-                <a href={`/ideas/${i.slug}/`} aria-current={here(`/ideas/${i.slug}/`)}>
-                  {i.title}
-                  {i.soon && <span class="soon">0.5</span>}
-                </a>
-              </li>
-            ))
-          }
-        </ul>
+      <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'} data-spy={path === '/' ? '' : undefined}>
+        {
+          tab === 'docs' ? (
+            <ul>
+              <li><a href="/" aria-current={here('/')}>Overview</a></li>
+              {home.toc.filter((h) => h.text !== 'Credits').map((h) => <li><a href={`/#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+            </ul>
+          ) : (
+            <ul>
+              <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
+              <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
+              {
+                ideas.map((i) => (
+                  <li class="sub">
+                    <a href={`/ideas/${i.slug}/`} aria-current={here(`/ideas/${i.slug}/`)}>
+                      <span>{i.title}</span>
+                      {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          )
+        }
       </nav>
       <main class="content">
         <slot />

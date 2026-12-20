@@ -1,17 +1,19 @@
 ---
 import Layout from '../components/Layout.astro';
-import { builds, ISSUE_FORM, EDIT } from '../lib';
+import Prose from '../components/Prose.astro';
+import { buttonVariants } from '@/components/ui/button';
+import { builds, ISSUE_FORM, EDIT } from '../content';
 ---
 
 <Layout title="Builds: livekit-any-sfu" description={builds.summary} path="/builds/" label="Builds">
   <h1 class="page-title">{builds.title}</h1>
-  <article class="prose" set:html={builds.html} />
+  <Prose parts={builds.parts} />
   {
     builds.count === 0 && (
       <div class="empty">
         <h3>No builds yet</h3>
         <p>Built something with livekit-any-sfu? Add it and it shows up here.</p>
-        <a class="button" href={ISSUE_FORM}>Add your build</a>
+        <a class={buttonVariants({ size: 'lg' })} href={ISSUE_FORM}>Add your build</a>
       </div>
     )
   }

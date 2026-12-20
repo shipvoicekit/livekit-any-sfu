@@ -32,6 +32,9 @@ function rewrite(url, fromDir) {
   return sitePath(target) ?? `${GH}/blob/main/${target}`;
 }
 
+const unescape = (s) =>
+  s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
 function render(relFile, transform = (x) => x) {
   const src = transform(readFileSync(resolve(repo, relFile), 'utf8'));
   const fromDir = posix.dirname(relFile) === '.' ? '' : posix.dirname(relFile);
@@ -62,7 +65,17 @@ function render(relFile, transform = (x) => x) {
     if (level === '2') toc.push({ id, text });
     return `<h${level} id="${id}">${inner}</h${level}>`;
   });
-  return { html, title, summary, toc };
+  // Code blocks become their own parts, so the page can render each one as a ReUI code block.
+  // The HTML between them is kept as written; Astro joins the parts back in order.
+  const parts = [];
+  let last = 0;
+  for (const m of html.matchAll(/<pre><code(?: class="language-([\w-]+)")?>([\s\S]*?)<\/code><\/pre>\n?/g)) {
+    if (m.index > last) parts.push({ type: 'html', html: html.slice(last, m.index) });
+    parts.push({ type: 'code', language: m[1] ?? '', code: unescape(m[2]).replace(/\n$/, '') });
+    last = m.index + m[0].length;
+  }
+  if (last < html.length) parts.push({ type: 'html', html: html.slice(last) });
+  return { title, summary, toc, parts };
 }
 
 const ideaFiles = readdirSync(resolve(repo, 'docs/ideas'))

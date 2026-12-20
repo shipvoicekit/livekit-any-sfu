@@ -1,0 +1,31 @@
+---
+import Code from './Code';
+import { highlightCode } from '@/components/reui/code-block/code-block-highlight';
+
+type Part = { type: 'html'; html: string } | { type: 'code'; language: string; code: string };
+interface Props {
+  parts: Part[];
+  class?: string;
+}
+const { parts, class: className } = Astro.props;
+// Highlight every block once, at build time, with the site's dark theme on both sides.
+const rendered = await Promise.all(
+  parts.map(async (p) =>
+    p.type === 'code'
+      ? { ...p, lines: await highlightCode(p.code, { language: p.language || undefined, themes: { light: 'github-dark', dark: 'github-dark' } }) }
+      : p,
+  ),
+);
+---
+
+<div class:list={['prose', className]}>
+  {
+    rendered.map((p) =>
+      p.type === 'html' ? (
+        <Fragment set:html={p.html} />
+      ) : (
+        <Code client:visible code={p.code} language={p.language || undefined} lines={(p as any).lines} />
+      ),
+    )
+  }
+</div>
