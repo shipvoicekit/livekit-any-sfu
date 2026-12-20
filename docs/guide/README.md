@@ -13,6 +13,7 @@ on the site at [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev).
 
 - [Overview](transports.md)
 - [Cloudflare Realtime SFU](cloudflare.md)
+- [Cloudflare: WebSocket adapters or WebRTC](cloudflare-connection.md)
 - [Daily](daily.md)
 - [Write your own transport](custom-transport.md)
 

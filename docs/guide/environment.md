@@ -14,6 +14,7 @@ Every setting can come from the environment. Arguments to `run_app` take precede
 | Variable | |
 | --- | --- |
 | `CF_APP_ID`, `CF_APP_SECRET` | the Serverless SFU app (required) |
+| `CF_TRANSPORT` | `ws` (default): Cloudflare's WebSocket adapters; `webrtc`: the agent is a WebRTC peer of the SFU (experimental, needs the `webrtc` extra) |
 | `CF_SIP_CONFIG_ID` | phone: the SIP dial-in address; written by `phone-setup` |
 | `CF_SIP_SIGNING_SECRET` | phone: checks Cloudflare's webhooks; written by `phone-setup` |
 | `CF_SIP_URI`, `CF_SIP_USERNAME`, `CF_SIP_PASSWORD` | phone: where and how the provider sends calls; written by `phone-setup` |

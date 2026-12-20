@@ -30,6 +30,10 @@ your agent  -> ingest adapter (WebSocket) -> new SFU track  -> browser
 The adapters carry 48 kHz stereo 16-bit PCM in 20 ms frames, wrapped in Cloudflare's
 adapter packets. Each browser call runs your entrypoint once, and calls run side by side.
 
+With `CF_TRANSPORT=webrtc` the agent instead joins the SFU as a WebRTC peer itself, with no
+adapters and no public URL. See [WebSocket adapters or WebRTC](cloudflare-connection.md) for
+the measurements and when to use each.
+
 The test page at `/` shows live stats: the browser's WebRTC numbers, the agent's per-turn
 latency and the audio in each direction.
 
