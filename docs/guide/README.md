@@ -9,7 +9,7 @@ on the site at [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev).
 - [Architecture](architecture.md)
 - [Limits](limits.md)
 
-## Do it
+## Guides
 
 - Cloudflare
   - [Browser calls](cloudflare.md)

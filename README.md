@@ -55,7 +55,7 @@ On [anysfu.shipvoice.dev](https://anysfu.shipvoice.dev), and in [docs/guide](doc
 | | |
 | --- | --- |
 | Start here | [Introduction](docs/guide/introduction.md), [Architecture](docs/guide/architecture.md), [Limits](docs/guide/limits.md) |
-| Do it | Cloudflare: [browser calls](docs/guide/cloudflare.md), [phone calls](docs/guide/phone-cloudflare.md). Daily: [browser calls](docs/guide/daily.md), [phone calls](docs/guide/phone-daily.md). Then [Production](docs/guide/production.md), [Write your own transport](docs/guide/custom-transport.md) |
+| Guides | Cloudflare: [browser calls](docs/guide/cloudflare.md), [phone calls](docs/guide/phone-cloudflare.md). Daily: [browser calls](docs/guide/daily.md), [phone calls](docs/guide/phone-daily.md). Then [Production](docs/guide/production.md), [Write your own transport](docs/guide/custom-transport.md) |
 | Compare | [Features, prices and latency](docs/guide/compare.md) |
 | Reference | [Commands](docs/guide/commands.md), [Environment variables](docs/guide/environment.md), [Phone controls](docs/guide/phone-controls.md), [Call stats](docs/guide/call-stats.md), [API](https://anysfu.shipvoice.dev/docs/api/core/), [Changelog](CHANGELOG.md) |
 
