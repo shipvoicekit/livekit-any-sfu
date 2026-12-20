@@ -12,7 +12,7 @@ jobs:
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python }}
       # the webrtc extra (aiortc) needs Python 3.12+; elsewhere its tests skip
@@ -32,7 +32,7 @@ jobs:
         livekit: ["floor", "newest"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
       - name: Resolve livekit-agents
