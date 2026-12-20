@@ -15,7 +15,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --all-packages
+      # the webrtc extra (aiortc) needs Python 3.12+; elsewhere its tests skip
+      - run: uv sync --all-packages ${{ matrix.python == '3.13' && '--extra webrtc' || '' }}
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run pytest -q
   livekit-range:
