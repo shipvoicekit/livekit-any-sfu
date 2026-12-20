@@ -13,7 +13,7 @@ export function getStaticPaths() {
 const { idea, prev, next } = Astro.props as { idea: Idea; prev?: Idea; next?: Idea };
 ---
 
-<Layout title={`${idea.title}: livekit-any-sfu`} description={idea.summary} path={`/ideas/${idea.slug}/`} label={idea.title}>
+<Layout title={`${idea.title}: livekit-any-sfu`} description={idea.summary} path={`/ideas/${idea.slug}/`} label={idea.title} toc={idea.toc}>
   <p class="breadcrumb"><a href="/ideas/">Ideas to build</a></p>
   <h1 class="page-title">{idea.title}</h1>
   <Prose parts={idea.parts} />

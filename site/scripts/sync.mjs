@@ -171,7 +171,8 @@ const content = {
   guide,
   api: apiPages,
   changelog,
-  builds: { ...render('BUILDS.md'), count: buildRows },
+  // The card image stays on GitHub; on the site the page explains itself.
+  builds: { ...render('BUILDS.md', (src) => src.replace(/^!\[[^\]]*\]\(docs\/assets\/builds\.png\)\n\n?/m, '')), count: buildRows },
   // The index page shows its table as cards, so its HTML is the text around the table.
   ideasIndex: render('docs/ideas/README.md', (src) => src.replace(/^\|.*\n?/gm, '')),
   ideas,

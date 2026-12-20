@@ -17,9 +17,19 @@ const site = Astro.site!;
 const canonical = new URL(path, site).href;
 const GH = 'https://github.com/shipvoicekit/livekit-any-sfu';
 const here = (p: string) => (path === p ? 'page' : undefined);
-// Two tabs: Builds and Ideas live under Community, everything else is Docs.
-const tab = /^\/(builds|ideas)\//.test(path) ? 'community' : 'docs';
+// Two top tabs, each with a row of sections under it. The sidebar lists only the current
+// section's pages; the Docs sections come from docs/guide/README.md.
+type Item = { title: string; href: string; code?: boolean; soon?: boolean };
+const learn: { group: string; items: Item[] }[] = [
+  { group: 'Builds', items: [{ title: 'Builds', href: '/builds/' }] },
+  { group: 'Ideas', items: [{ title: 'Ideas to build', href: '/ideas/' }, ...ideas.map((i) => ({ title: i.title, href: `/ideas/${i.slug}/`, soon: i.soon }))] },
+];
+const tab = /^\/(builds|ideas)\//.test(path) ? 'learn' : 'docs';
+const groups: { group: string; items: Item[] }[] = tab === 'docs' ? nav : learn;
+const current = groups.find((g) => g.items.some((i) => i.href === path)) ?? groups[0];
 const sections = toc.filter((h) => h.text !== 'Credits');
+// A section with one page needs no list of pages, only that page's own sections.
+const single = current.items.length === 1;
 ---
 
 <!doctype html>
@@ -48,9 +58,9 @@ const sections = toc.filter((h) => h.text !== 'Credits');
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#2bd46e"></rect></svg>
           livekit-any-sfu
         </a>
-        <nav class="tabs" aria-label="Sections">
+        <nav class="tabs" aria-label="Site">
           <a href="/" aria-current={tab === 'docs' ? 'page' : undefined}>Docs</a>
-          <a href="/builds/" aria-current={tab === 'community' ? 'page' : undefined}>Community</a>
+          <a href="/builds/" aria-current={tab === 'learn' ? 'page' : undefined}>Learn by Doing</a>
         </nav>
         <nav class="header-links" aria-label="External">
           <span class="version hide-sm">v{VERSION}</span>
@@ -58,82 +68,66 @@ const sections = toc.filter((h) => h.text !== 'Credits');
           <a href={GH}>GitHub</a>
         </nav>
       </div>
+      <div class="subnav-row">
+        <nav class="subnav" aria-label={tab === 'docs' ? 'Docs sections' : 'Learn by Doing sections'}>
+          {groups.map((g) => <a href={g.items[0].href} aria-current={g === current ? 'true' : undefined}>{g.group}</a>)}
+        </nav>
+      </div>
     </header>
 
-    <div class="layout">
+    <div class:list={['layout', single && sections.length < 2 && 'no-sidebar']}>
       <details class="menu">
         <summary><span>{label}</span></summary>
-        <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'}>
+        <nav class="sidebar" aria-label={current.group}>
           {
-            tab === 'docs' ? (
-<div class="groups">
-                {nav.map((g) => (
-                  <div class="group">
-                    <h2>{g.group}</h2>
-                    <ul>
-                      {g.items.map((i) => (
-                        <li>
-                          <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link']}>{i.title}</a>
-                          {i.href === path && sections.length > 1 && (
-                            <ul class="sections">
-                              {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
-                            </ul>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
+            single ? (
+              <ul class="sections-only">
+                {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+              </ul>
             ) : (
               <ul>
-                <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
-                <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
-                {ideas.map((i) => <li class="sub"><a href={`/ideas/${i.slug}/`} aria-current={here(`/ideas/${i.slug}/`)}>{i.title}</a></li>)}
+                {current.items.map((i) => (
+                  <li>
+                    <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
+                      <span>{i.title}</span>
+                      {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
+                    </a>
+                    {i.href === path && sections.length > 1 && (
+                      <ul class="sections">
+                        {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+                      </ul>
+                    )}
+                  </li>
+                ))}
               </ul>
             )
           }
         </nav>
       </details>
-      <nav class="sidebar" aria-label={tab === 'docs' ? 'Docs' : 'Community'} data-spy={tab === 'docs' && sections.length > 1 ? '' : undefined}>
+      <nav class="sidebar" aria-label={current.group} data-spy={sections.length > 1 ? '' : undefined}>
         {
-          tab === 'docs' ? (
-<div class="groups">
-                {nav.map((g) => (
-                  <div class="group">
-                    <h2>{g.group}</h2>
-                    <ul>
-                      {g.items.map((i) => (
-                        <li>
-                          <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link']}>{i.title}</a>
-                          {i.href === path && sections.length > 1 && (
-                            <ul class="sections">
-                              {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
-                            </ul>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-          ) : (
-            <ul>
-              <li><a href="/builds/" aria-current={here('/builds/')}>Builds</a></li>
-              <li><a href="/ideas/" aria-current={here('/ideas/')}>Ideas to build</a></li>
-              {
-                ideas.map((i) => (
-                  <li class="sub">
-                    <a href={`/ideas/${i.slug}/`} aria-current={here(`/ideas/${i.slug}/`)}>
+            single ? (
+              <ul class="sections-only">
+                {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+              </ul>
+            ) : (
+              <ul>
+                {current.items.map((i) => (
+                  <li>
+                    <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
                       <span>{i.title}</span>
                       {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
                     </a>
+                    {i.href === path && sections.length > 1 && (
+                      <ul class="sections">
+                        {sections.map((h) => <li><a href={`#${h.id}`} data-section={h.id}>{h.text}</a></li>)}
+                      </ul>
+                    )}
                   </li>
-                ))
-              }
-            </ul>
-          )
-        }
+                ))}
+              </ul>
+            )
+          }
       </nav>
       <main class="content">
         <slot />
@@ -141,14 +135,15 @@ const sections = toc.filter((h) => h.text !== 'Credits');
     </div>
 
     {
-      tab === 'docs' && sections.length > 1 && (
+      sections.length > 1 && (
         <script is:inline>
           // Section spy: the sidebar marks the section of this page you are reading.
           (function () {
             var nav = document.querySelector('.sidebar[data-spy]');
             if (!nav) return;
             var overview = nav.querySelector('a[aria-current="page"]');
-            var pageName = overview ? overview.textContent.trim() : '';
+            var labelEl = document.querySelector('.menu summary span');
+            var pageName = overview ? overview.textContent.trim() : labelEl ? labelEl.textContent : '';
             var links = Array.prototype.slice.call(nav.querySelectorAll('a[data-section]'));
             var heads = links
               .map(function (a) { return document.getElementById(a.dataset.section); })
@@ -179,7 +174,7 @@ const sections = toc.filter((h) => h.text !== 'Credits');
                 if (a.dataset.section === id) a.setAttribute('aria-current', 'location');
                 else a.removeAttribute('aria-current');
               });
-              overview.classList.toggle('spy-off', id !== null);
+              if (overview) overview.classList.toggle('spy-off', id !== null);
               // The address follows the section without adding history entries.
               var hash = id ? '#' + id : '';
               if (ready && location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
@@ -190,7 +185,7 @@ const sections = toc.filter((h) => h.text !== 'Credits');
             // section that can never reach the top still shows as the one they picked.
             var pinned = null;
             var reduce = matchMedia('(prefers-reduced-motion: reduce)');
-            links.concat(overview).forEach(function (a) {
+            links.concat(overview ? [overview] : []).forEach(function (a) {
               a.addEventListener('click', function (e) {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
