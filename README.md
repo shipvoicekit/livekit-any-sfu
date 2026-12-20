@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/components.png" alt="livekit-any-sfu components: SFU transports, audio I/O, call runner and stats between your SFU and your LiveKit agent" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/logo/lockup-dark.svg">
+    <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/logo/lockup-light.svg" alt="livekit-any-sfu" width="420">
+  </picture>
 </p>
 
 <h3 align="center">Run your LiveKit agent on any SFU. Change one line.</h3>
@@ -18,6 +21,10 @@ you run it on the media server you already use. Your agent code doesn't change: 
 `AgentServer`, `AgentSession`, plugins and tools. A small **transport** moves the audio
 between your SFU and your agent. Cloudflare Realtime SFU and Daily work today, and more are
 coming.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/components.png" alt="livekit-any-sfu components: SFU transports, audio I/O, call runner and stats between your SFU and your LiveKit agent" width="100%">
+</p>
 
 ## Quickstart
 

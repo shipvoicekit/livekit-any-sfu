@@ -149,6 +149,7 @@ a { color: inherit; }
   font-weight: 600; font-size: 0.9375rem; letter-spacing: -0.01em;
 }
 .wordmark svg { flex-shrink: 0; }
+.wordmark .any { color: #2bd46e; }
 .header-links { margin-inline-start: auto; display: flex; align-items: center; gap: 1.5rem; font-size: 0.875rem; }
 .header-links a { color: var(--color-text-muted); text-decoration: none; }
 .version {
