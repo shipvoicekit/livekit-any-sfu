@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: a recipe for many servers behind Caddy (`examples/many-servers`), and in the
+  Production guide when to add servers, deploys that do not cut calls, Kubernetes and WebRTC
+  mode.
+
 - Many servers behind one address. `PUBLIC_URL` is the load balancer and `BOX_URL` each
   server's own address (a path on the load balancer works). The server that takes a call
   owns it: browser calls get its `box` from `/api/call`, Cloudflare's adapters dial it, and
