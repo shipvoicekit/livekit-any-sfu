@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Many servers behind one address. `PUBLIC_URL` is the load balancer and `BOX_URL` each
+  server's own address (a path on the load balancer works). The server that takes a call
+  owns it: browser calls get its `box` from `/api/call`, Cloudflare's adapters dial it, and
+  Twilio calls back to it about Daily phone calls. A full or draining server answers the
+  Cloudflare SIP webhook with 503, so Cloudflare's retry reaches a server with room; if none
+  takes the call, the caller hears busy. Unset, a single server works as before.
+
 - Calls per server, health and drain, as LiveKit's agent servers do. `MAX_CALLS` and
   `LOAD_THRESHOLD` (or the `AgentServer`'s own `load_threshold` and `load_fnc`) cap the
   calls one server takes; a full server answers new browser calls and Twilio voice URLs with

@@ -68,6 +68,9 @@ class FakeCloudflare:
         self.log: list[tuple] = []
         self.pcs: dict[str, aiortc.RTCPeerConnection] = {}
         self.heard: dict[str, list[float]] = {}
+        self.accepted: set[str] = set()
+        self.status: dict[str, str] = {}
+        self.rejected: dict[str, int] = {}
         self.callers = {"call-1": "sip:+15550000001@pstn.twilio.com"}
 
     async def new_session(self) -> str:
@@ -122,17 +125,24 @@ class FakeCloudflare:
     async def sip_call(self, call_id):
         return {
             "callId": call_id,
-            "status": "SIP_CALL_STATUS_CONNECTED",
+            "status": self.status.get(
+                call_id,
+                "SIP_CALL_STATUS_CONNECTED"
+                if call_id in self.accepted
+                else "SIP_CALL_STATUS_PENDING",
+            ),
             "sipFrom": self.callers.get(call_id, ""),
             "callsIngress": {"sessionId": f"caller-session-{call_id}", "trackName": "caller"},
         }
 
     async def sip_accept(self, call_id, mix):
         self.log.append(("accept", call_id, mix))
+        self.accepted.add(call_id)
         return {"status": "SIP_CALL_STATUS_ACCEPTED"}
 
     async def sip_reject(self, call_id, status_code=480, reason=""):
         self.log.append(("reject", call_id))
+        self.rejected[call_id] = status_code
 
     async def sip_terminate(self, call_id, reason="agent_hangup"):
         self.log.append(("terminate", call_id, reason))

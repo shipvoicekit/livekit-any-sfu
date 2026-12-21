@@ -46,6 +46,7 @@ const t0 = performance.now();
 const log = (m) => { $("log").textContent += `[${((performance.now() - t0) / 1000).toFixed(2)}s] ${m}\n`; };
 
 let pc, stream, callId, statsTimer, meterTimer, audioCtx;
+let box = ""; // with many servers, the one that owns this call
 const v2v = [];
 
 const fmt = (v, unit = " ms") => (v === null || v === undefined || Number.isNaN(v) ? "-" : `${Math.round(v)}${unit}`);
@@ -112,7 +113,7 @@ async function pollStats() {
     ["Voice to voice", fmt(pct(v2v, 50)), fmt(pct(v2v, 95)), fmt(v2v[v2v.length - 1]), String(v2v.length)],
   ]);
 
-  const r = await fetch(`/api/stats?callId=${callId}`);
+  const r = await fetch(`${box}/api/stats?callId=${callId}`);
   if (!r.ok) return;
   const s = await r.json();
   const t = s.turns.summary, last = s.turns.turns[s.turns.turns.length - 1] || {};
@@ -136,8 +137,15 @@ async function pollStats() {
   ]);
 }
 
-async function api(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function api(path, body, tries = 1) {
+  let r;
+  for (let i = 0; i < tries; i++) {
+    r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    // a server that just filled up answers 503 until the load balancer's next health check;
+    // ask again, and the load balancer sends the request to another server
+    if (r.status !== 503 || i === tries - 1) break;
+    await new Promise((ok) => setTimeout(ok, 500));
+  }
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
@@ -188,12 +196,13 @@ async function start() {
     log(`mic published (session ${pub.sessionId.slice(0, 8)}...)`);
 
     // 2. start the agent: adapters + pull the agent's track
-    const call = await api("/api/call", { sessionId: pub.sessionId });
+    const call = await api("/api/call", { sessionId: pub.sessionId }, 3);
     callId = call.callId;
+    box = call.box || "";
     await pc.setRemoteDescription(call.offer);
     await pc.setLocalDescription(await pc.createAnswer());
     await gathered();
-    await api("/api/answer", { callId, sdp: pc.localDescription.sdp });
+    await api(`${box}/api/answer`, { callId, sdp: pc.localDescription.sdp });
     log("agent joined, say something");
     $("metrics").style.display = "block";
     statsTimer = setInterval(() => pollStats().catch(() => {}), 1000);
@@ -208,7 +217,7 @@ async function stop() {
   $("stop").disabled = true;
   if (statsTimer) { await pollStats().catch(() => {}); clearInterval(statsTimer); statsTimer = null; }
   if (meterTimer) { clearInterval(meterTimer); meterTimer = null; }
-  if (callId) { await api("/api/hangup", { callId }).catch(() => {}); callId = null; }
+  if (callId) { await api(`${box}/api/hangup`, { callId }).catch(() => {}); callId = null; }
   if (pc) { pc.close(); pc = null; }
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
   $("start").disabled = false;
@@ -218,7 +227,7 @@ async function stop() {
 $("start").onclick = start;
 $("stop").onclick = stop;
 window.addEventListener("pagehide", () => {
-  if (callId) navigator.sendBeacon("/api/hangup", new Blob([JSON.stringify({ callId })], { type: "application/json" }));
+  if (callId) navigator.sendBeacon(`${box}/api/hangup`, new Blob([JSON.stringify({ callId })], { type: "application/json" }));
 });
 </script>
 </body>

@@ -57,8 +57,10 @@ Telnyx or another provider: send calls to the SIP URI with the same credentials.
 python agent.py start
 ```
 
-On every start the server points the SIP address's webhook at its own URL, so a quick
-tunnel works too. Each call runs your entrypoint once, with the caller's number in
+On every start the server points the SIP address's webhook at `PUBLIC_URL`, so a quick
+tunnel works too. With many servers, `PUBLIC_URL` is the load balancer in front of them all,
+and whichever server takes the webhook owns the call; see
+[Production](production.md#many-servers-behind-one-address). Each call runs your entrypoint once, with the caller's number in
 `sip.phoneNumber`.
 
 ## Limits of the beta
