@@ -96,7 +96,7 @@ const single = current.items.length === 1;
                   <li class:list={[i.under && 'under']}>
                     <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
                       <span>{i.title}</span>
-                      {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
+                      {i.soon && <Badge variant="outline" className="soon-badge">0.6</Badge>}
                     </a>
                     {i.href === path && sections.length > 1 && (
                       <ul class="sections">
@@ -125,7 +125,7 @@ const single = current.items.length === 1;
                   <li class:list={[i.under && 'under']}>
                     <a href={i.href} aria-current={here(i.href)} class:list={[i.code && 'code-link', i.soon !== undefined && 'with-badge']}>
                       <span>{i.title}</span>
-                      {i.soon && <Badge variant="outline" className="soon-badge">0.5</Badge>}
+                      {i.soon && <Badge variant="outline" className="soon-badge">0.6</Badge>}
                     </a>
                     {i.href === path && sections.length > 1 && (
                       <ul class="sections">
