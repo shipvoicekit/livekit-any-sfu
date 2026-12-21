@@ -83,6 +83,7 @@ include = ["/src", "/tests", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 
 [tool.uv.workspace]
 members = ["examples/*"]
+exclude = ["examples/many-servers"]  # config files only, no Python project
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

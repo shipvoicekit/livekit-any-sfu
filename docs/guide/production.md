@@ -103,6 +103,47 @@ server owns the call, and the rest of the call comes back to it:
 
 With `BOX_URL` unset, or equal to `PUBLIC_URL`, a server works alone exactly as before.
 
+[`examples/many-servers`](https://github.com/shipvoicekit/livekit-any-sfu/tree/main/examples/many-servers)
+has a working recipe: a Caddyfile for two servers and a systemd unit for each.
+
+### Adding servers
+
+Set `LOAD_THRESHOLD=0.7`, LiveKit's production default: above it a server's `/readyz` turns
+503 and it takes no new calls. Add a server before they all get there, when the average
+load across servers passes about 0.5. `/metrics` reports each server's load as
+`anysfu_load` and its live calls as `anysfu_calls_active`, for your autoscaler or alerts.
+
+Give each new server the next `BOX_URL`, and add it to the load balancer.
+
+### Deploys
+
+Replace one server at a time. A stop drains:
+
+1. `/readyz` turns 503 at once, so the load balancer sends no new calls there.
+2. Live calls finish, up to `DRAIN_TIMEOUT` (one hour by default).
+3. The process exits, and its replacement starts.
+
+Whatever stops the process (systemd, Docker, Kubernetes) must wait at least
+`DRAIN_TIMEOUT` before it kills it: `TimeoutStopSec` in systemd, `stop_grace_period` in
+Docker Compose, `terminationGracePeriodSeconds` in Kubernetes. Otherwise live calls are cut.
+
+### Kubernetes
+
+Every pod needs its own `BOX_URL`, because the rest of a call must reach the pod that took
+it. That is true on both Cloudflare paths: browser follow-ups (answer, stats, hang-up) go to
+`BOX_URL` in WebRTC mode too, and the WebSocket adapters dial it. Run the agent as a
+StatefulSet, so pods have stable names (`agent-0`, `agent-1`), and route a path for each
+(`/agent-0/...`) to its pod. Set `BOX_URL` from the pod name, for example
+`https://agent.example.com/$(POD_NAME)`. Use `/readyz` as the readiness probe and
+`/healthz` as the liveness probe.
+
+### WebRTC mode
+
+With `CF_TRANSPORT=webrtc` the agent is a WebRTC peer of Cloudflare: each server needs
+outbound UDP to Cloudflare, and nothing has to dial in for the audio. Browser calls still
+need the load balancer and `BOX_URL` for the call's other requests, and phone calls for the
+webhook.
+
 ## Size
 
 By CPU alone, a 2 vCPU server had room for roughly 17 Cloudflare calls at once with the
