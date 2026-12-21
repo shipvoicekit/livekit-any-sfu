@@ -50,8 +50,9 @@ import aiohttp
 from aiohttp import web
 from livekit.agents import AgentServer
 
+from ...capacity import Full, Reservation
 from ...runner import CallRunner
-from ...serve import serve
+from ...serve import CAPACITY, serve
 from . import phone as _phone
 from .api import CloudflareError, RealtimeSFU
 from .phone import PhoneConfig, PhoneLine
@@ -147,6 +148,7 @@ class _State:
         self.http: aiohttp.ClientSession | None = None
         self.calls: dict[str, tuple[str, CloudflareTransport]] = {}  # id -> (browser, t)
         self.started: set[str] = set()
+        self.held: dict[str, Reservation] = {}  # call id -> its place, until it starts
         self.phone: PhoneLine | None = None
 
 
@@ -171,6 +173,7 @@ def create_app(
     st = _State(server, sfu, public_url.rstrip("/"))
     app = web.Application(middlewares=[_errors])
     app[_STATE] = st
+    app[CAPACITY] = st.runner.capacity
 
     async def startup(_: web.Application) -> None:
         if st.sfu is None:
@@ -217,11 +220,16 @@ def create_app(
     app.router.add_post("/api/hangup", _hangup)
     app.router.add_get("/api/stats", _stats)
     app.router.add_get("/cf-adapter/{call_id}/{direction}", _adapter_ws)
+    app.add_routes(st.runner.capacity.routes())
     if phone is not None:
         app.router.add_post(_phone.WEBHOOK_PATH, _sip_webhook)
         app.router.add_get("/api/phone", _phone_stats)
 
         async def twiml(request: web.Request) -> web.Response:
+            reason = await st.runner.capacity.reason_full()
+            if reason is not None:  # Twilio tries the number's fallback URL on a 503
+                st.runner.capacity.refused[reason] += 1
+                return st.runner.capacity.full_response(reason)
             return await _phone.twiml(request, phone)
 
         app.router.add_route("*", _phone.TWIML_PATH + "/{token}", twiml)
@@ -262,13 +270,22 @@ async def _publish(request: web.Request) -> web.Response:
 async def _call(request: web.Request) -> web.Response:
     st = _state(request)
     browser_session = (await request.json())["sessionId"]
-    t = await st.adapters.connect(browser_session, MIC_TRACK)
     try:
-        pulled = await st.sfu.pull_tracks(browser_session, [t.agent_track])
-    except CloudflareError:
-        await t.aclose()
+        held = await st.runner.capacity.reserve()
+    except Full as e:
+        return st.runner.capacity.full_response(e.reason)
+    try:
+        t = await st.adapters.connect(browser_session, MIC_TRACK)
+        try:
+            pulled = await st.sfu.pull_tracks(browser_session, [t.agent_track])
+        except CloudflareError:
+            await t.aclose()
+            raise
+    except BaseException:
+        held.release()
         raise
     st.calls[t.id] = (browser_session, t)
+    st.held[t.id] = held
     return web.json_response({"callId": t.id, "offer": pulled["sessionDescription"]})
 
 
@@ -283,12 +300,20 @@ async def _answer(request: web.Request) -> web.Response:
     await st.sfu.renegotiate(browser_session, body["sdp"])
     if call_id not in st.started:
         st.started.add(call_id)
+        _release(st, call_id)
         task = st.runner.spawn_call(call_id, t)
         task.add_done_callback(lambda _: _ended(st, call_id))
     return web.json_response({"ok": True})
 
 
+def _release(st: _State, call_id: str) -> None:
+    held = st.held.pop(call_id, None)
+    if held is not None:
+        held.release()
+
+
 def _ended(st: _State, call_id: str) -> None:
+    _release(st, call_id)
     entry = st.calls.pop(call_id, None)
     st.started.discard(call_id)
     if entry is not None:
@@ -303,6 +328,7 @@ async def _hangup(request: web.Request) -> web.Response:
         await entry[1].aclose()
         if call_id not in st.started:
             st.calls.pop(call_id, None)
+            _release(st, call_id)
     return web.json_response({"ok": True})
 
 
@@ -340,5 +366,12 @@ environment:
   PUBLIC_URL                 https URL that reaches this server; if unset and cloudflared is
                              installed, a quick tunnel is started for you
   PORT                       port to listen on (default 8080)
+  CF_TRANSPORT               ws (default) or webrtc
   CF_SIP_*                   phone calls: written by phone-setup
+  MAX_CALLS                  most live calls on this box (default: no limit)
+  LOAD_THRESHOLD             refuse calls above this load_fnc value (default: off)
+  DRAIN_TIMEOUT              seconds a stopping box waits for live calls (default 3600)
+
+  /healthz, /readyz and /metrics report health, readiness and load. The first SIGTERM or
+  Ctrl-C stops new calls and waits for live ones; a second stops at once.
 """

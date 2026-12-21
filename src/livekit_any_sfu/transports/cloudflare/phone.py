@@ -50,6 +50,7 @@ from aiohttp import web
 from livekit import rtc
 
 from ...audio import PcmAudioInput, PcmFormat
+from ...capacity import Full, Reservation
 from ...runner import Caller, CallRunner
 from ...serve import update_env_file
 from .api import CloudflareError, RealtimeSFU
@@ -335,7 +336,13 @@ class PhoneLine:
         call_id, kind = event["callId"], event.get("type")
         logger.info("sip %s: %s", call_id[:8], kind)
         if kind == "sip.incoming_call":
-            self._spawn(self._answer(call_id))
+            try:
+                held = await self.runner.capacity.reserve()
+            except Full as e:
+                # a full box turns the call away, so the provider can try elsewhere
+                self._spawn(self._turn_away(call_id, e.reason))
+            else:
+                self._spawn(self._answer(call_id, held))
         elif kind == "sip.call_connected":
             self._connected.setdefault(call_id, asyncio.Event()).set()
         elif kind == "sip.call_ended":
@@ -352,7 +359,12 @@ class PhoneLine:
 
     # one call ------------------------------------------------------------------------------
 
-    async def _answer(self, call_id: str) -> None:
+    async def _turn_away(self, call_id: str, reason: str) -> None:
+        logger.warning("sip %s: turned away, %s", call_id[:8], reason)
+        with contextlib.suppress(CloudflareError):
+            await self.sfu.sip_reject(call_id, 503, "Service Unavailable")
+
+    async def _answer(self, call_id: str, held: Reservation | None = None) -> None:
         t: Any = (
             WebRTCPhoneTransport(self.sfu, call_id)
             if isinstance(self.adapters, CloudflareWebRTC)
@@ -402,6 +414,8 @@ class PhoneLine:
                     await self.sfu.sip_reject(call_id, 480, "Temporarily Unavailable")
             await t.aclose()
             self._forget(call_id)
+            if held is not None:
+                held.release()
             return
         logger.info(
             "sip %s: answered %s (to %s), setup_ms=%s",
@@ -411,6 +425,8 @@ class PhoneLine:
             t.setup_ms(),
         )
         # 4. the entrypoint; 5. hang up when it ends
+        if held is not None:
+            held.release()  # run_call counts the call from here
         try:
             await self.runner.run_call(f"sip-{t.id}", t, caller=caller)
         finally:

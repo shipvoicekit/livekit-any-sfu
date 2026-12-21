@@ -251,3 +251,28 @@ def test_phone_setup_saves_a_token_once(tmp_path):
     assert token not in "\n".join(lines)  # the token is only in the file
     again = phone_setup(env_path=env, environ={"DAILY_PHONE_TOKEN": token}, out=lines.append)
     assert again == {}
+
+
+# -- capacity --------------------------------------------------------------------------------
+
+
+async def test_a_full_box_answers_twilio_with_503(phone):
+    phone.runner.capacity.max_calls = 0
+    status, text = await phone.ring("CAfull000000000001")
+    assert status == 503 and "max_calls" in text
+    assert phone.rest.rooms == []  # no room made for a call we can't take
+
+
+async def test_a_phone_call_holds_its_place_from_ring_to_hang_up(phone):
+    cap = phone.runner.capacity
+    cap.max_calls = 1
+    status, _ = await phone.ring("CAhold000000000001")
+    assert status == 200 and cap.active == 1 and cap.running == 0  # ringing: place held
+    status, _ = await phone.ring("CAhold000000000002")
+    assert status == 503  # the one place is taken
+    client = client_for(phone.sdk, "r1")
+    client.person_joins("pstn-1")
+    await wait_for(lambda: cap.running == 1)
+    assert cap.active == 1
+    client.person_leaves("pstn-1")
+    await wait_for(lambda: cap.running == 0 and cap.active == 0)

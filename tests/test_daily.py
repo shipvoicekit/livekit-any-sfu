@@ -339,3 +339,38 @@ def test_run_app_cleans_up_in_order(fake_sdk, monkeypatch, removed):
         expected.insert(2, "leave")
     assert fake_sdk.log == expected
     assert rest.deleted == ["room1"]
+
+
+async def test_a_full_or_draining_box_starts_no_job_and_serves_health(fake_sdk, unused_tcp_port):
+    import aiohttp
+
+    from livekit_any_sfu.capacity import Capacity
+
+    rest, jobs = FakeREST(), Jobs()
+    server = agent_server(jobs)
+    capacity = Capacity(server, max_calls=1)
+    fake_sdk.Daily.init()
+    stop = asyncio.Event()
+    task = asyncio.create_task(
+        daily.serve_room(server, rest, stop=stop, capacity=capacity, health_port=unused_tcp_port)
+    )
+    await wait_for(lambda: fake_sdk.clients and "join" in fake_sdk.log)
+    client = fake_sdk.clients[0]
+    client.person_joins("p1-aaaaaaaa", "Ada")
+    await wait_for(lambda: capacity.running == 1)
+    async with aiohttp.ClientSession() as http:
+        base = f"http://127.0.0.1:{unused_tcp_port}"
+        assert (await http.get(f"{base}/healthz")).status == 200
+        assert (await http.get(f"{base}/readyz")).status == 503  # one call is the cap
+
+        client.person_leaves("p1-aaaaaaaa")
+        await wait_for(lambda: capacity.running == 0)
+        drained = asyncio.create_task(capacity.drain())
+        await asyncio.wait_for(drained, 1)
+        client.person_joins("p3-cccccccc", "Cy")
+        await asyncio.sleep(0.3)
+        assert "daily-p3-ccccc" not in jobs.sessions  # draining: no new job
+        assert capacity.refused["draining"] == 1
+        assert (await http.get(f"{base}/readyz")).status == 503
+    stop.set()
+    await asyncio.wait_for(task, 20)

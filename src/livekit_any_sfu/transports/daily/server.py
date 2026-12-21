@@ -22,7 +22,6 @@ import json
 import logging
 import os
 import shutil
-import signal
 import sys
 import time
 from collections.abc import Callable
@@ -31,8 +30,9 @@ from pathlib import Path
 from aiohttp import web
 from livekit.agents import AgentServer
 
+from ...capacity import Capacity, Full
 from ...runner import Caller, CallRunner
-from ...serve import quick_tunnel
+from ...serve import on_stop_signals, quick_tunnel
 from . import phone as _phone
 from .api import DailyREST
 from .phone import PhoneConfig, PhoneLine
@@ -54,12 +54,16 @@ async def serve_room(
     phone: PhoneConfig | None = None,
     public_url: str = "",
     port: int = 8080,
+    capacity: Capacity | None = None,
+    health_port: int | None = None,
 ) -> None:
     """Run ``server`` in a Daily room until ``stop`` is set or Daily removes the bot.
 
     Without ``room_url`` it creates a room, and deletes it on the way out unless
     ``keep_room``. With ``phone``, it also serves the Twilio voice URL on ``port`` and
-    answers phone calls, each in a room of its own. Needs ``Daily.init()`` to have been
+    answers phone calls, each in a room of its own, and serves ``/healthz``, ``/readyz`` and
+    ``/metrics`` there too; without, on ``health_port`` if given. ``capacity`` caps and
+    drains the calls (default: from the environment). Needs ``Daily.init()`` to have been
     called (``run_app`` does).
     """
     stop = stop or asyncio.Event()
@@ -73,7 +77,7 @@ async def serve_room(
     bot_token = await rest.meeting_token(room_name, user_name="agent", owner=True)
     guest_token = await rest.meeting_token(room_name, user_name="guest")
 
-    runner = CallRunner(server)
+    runner = CallRunner(server, capacity)
     await runner.start()
     calls: set[asyncio.Task[None]] = set()
     line: PhoneLine | None = None
@@ -81,12 +85,23 @@ async def serve_room(
     stop_tunnel: Callable[[], None] | None = None
     if phone is not None:
         line, site, stop_tunnel = await _start_phone(runner, rest, phone, public_url, port)
+    elif health_port:
+        site = web.AppRunner(web.Application(), access_log=None)
+        site.app.add_routes(runner.capacity.routes())
+        await site.setup()
+        await web.TCPSite(site, "0.0.0.0", health_port).start()
 
     def on_caller(pid: str, p: dict, transport: DailyTransport) -> None:
         name = (p.get("info") or {}).get("userName", "")
         started = time.monotonic()
 
         async def run() -> None:
+            try:
+                held = await runner.capacity.reserve()
+            except Full as e:
+                logger.warning("not starting the agent for %s: %s", name or pid, e.reason)
+                return
+            held.release()  # run_call counts the call from here
             await runner.run_call(
                 f"daily-{pid[:8]}", transport, caller=Caller(identity=name or pid, name=name)
             )
@@ -151,6 +166,7 @@ async def _start_phone(
         runner=runner, rest=rest, config=phone, public_url=url, twilio=phone.twilio_rest()
     )
     app.add_routes(line.routes())
+    app.add_routes(runner.capacity.routes())
     await site.setup()
     await web.TCPSite(site, "0.0.0.0", port).start()
     logger.info(
@@ -212,21 +228,22 @@ def run_app(
 
     async def main() -> None:
         stop = asyncio.Event()
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            with contextlib.suppress(NotImplementedError):  # Windows
-                loop.add_signal_handler(sig, stop.set)
-        await serve_room(
-            server,
-            rest,
-            room_url=room_url,
-            keep_room=keep_room,
-            room_ttl_s=ttl,
-            stop=stop,
-            phone=PhoneConfig.from_env(),
-            public_url=public_url,
-            port=port,
-        )
+        capacity = Capacity.from_env(server)
+        health = os.environ.get("HEALTH_PORT")
+        with on_stop_signals(capacity, stop.set):  # the first drains, a second stops at once
+            await serve_room(
+                server,
+                rest,
+                room_url=room_url,
+                keep_room=keep_room,
+                room_ttl_s=ttl,
+                stop=stop,
+                phone=PhoneConfig.from_env(),
+                public_url=public_url,
+                port=port,
+                capacity=capacity,
+                health_port=int(health) if health else None,
+            )
 
     daily.Daily.init()
     try:
@@ -304,4 +321,10 @@ environment:
   PUBLIC_URL       https URL Twilio reaches this server at (default: a cloudflared quick
                    tunnel, whose URL changes on every start)
   PORT             port for the voice URL (default 8080)
+  HEALTH_PORT      without phone calls: serve /healthz, /readyz and /metrics on this port
+                   (with them, they are on PORT)
+  MAX_CALLS        most live calls on this box (default: no limit)
+  LOAD_THRESHOLD   refuse calls above this load_fnc value (default: off)
+  DRAIN_TIMEOUT    seconds a stopping box waits for live calls (default 3600); the first
+                   SIGTERM or Ctrl-C drains, a second stops at once
 """

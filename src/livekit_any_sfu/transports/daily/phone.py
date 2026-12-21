@@ -57,6 +57,7 @@ from xml.sax.saxutils import escape
 from aiohttp import web
 from livekit import rtc
 
+from ...capacity import RETRY_AFTER_S, Full, Reservation
 from ...runner import Caller, CallRunner
 from ...serve import update_env_file
 from .api import DailyREST
@@ -241,6 +242,7 @@ class PhoneCall:
     session_id: str = ""  # the caller's participant id in the Daily room
     transfer_to: str = ""
     hangup: asyncio.Event = field(default_factory=asyncio.Event)
+    held: Reservation | None = None  # its place on this box, until its job starts
 
 
 class _Control:
@@ -342,6 +344,12 @@ class PhoneLine:
             return web.Response(text=body, content_type="text/xml")
         try:
             body = await self.answer(params)
+        except Full as e:  # Twilio tries the number's fallback URL on a 503
+            return web.Response(
+                status=503,
+                text=f"not taking calls: {e.reason}",
+                headers={"Retry-After": str(RETRY_AFTER_S)},
+            )
         except Exception:
             logger.exception("phone: could not set up call %s", sid[:12])
             body = _SORRY
@@ -351,14 +359,20 @@ class PhoneLine:
         """Create the call's room, put the agent in it, and return the TwiML to dial it."""
         sid = params["CallSid"]
         caller = caller_from_twilio(params)
-        call = await self._prepare(caller, sid=sid)
+        call = await self._prepare(caller, sid=sid, held=await self.runner.capacity.reserve())
         return dial_twiml(call.sip_endpoint, self.refer_url)
 
     async def _prepare(
-        self, caller: Caller, *, sid: str = "", metadata: str = "", outbound: bool = False
+        self,
+        caller: Caller,
+        *,
+        sid: str = "",
+        metadata: str = "",
+        outbound: bool = False,
+        held: Reservation | None = None,
     ) -> PhoneCall:
         """Create a room for a call, put the agent in it and wait until it can take the call.
-        The job starts when the caller joins."""
+        The job starts when the caller joins. ``held`` is the call's place on this box."""
         t0 = time.monotonic()
         room = await self.rest.create_room(ttl_s=self.config.max_call_s, sip_dial_in=caller.name)
         name = f"phone-{room.name[-12:]}"
@@ -377,6 +391,8 @@ class PhoneLine:
                     "dialing" if outbound else "Twilio's request",
                 )
                 call.session_id = pid
+                if call.held is not None:
+                    call.held.release()  # run_call counts the call from here
                 job = self.runner.spawn_call(
                     name, transport, caller=caller, metadata=metadata, control=_Control(self, call)
                 )
@@ -385,7 +401,7 @@ class PhoneLine:
 
             bot = self.bot_factory(room.url, token, on_caller, name="agent")
             call = PhoneCall(sid, room.name, room.sip_endpoint, bot, caller, t0, done)
-            call.number, call.outbound = number, outbound
+            call.number, call.outbound, call.held = number, outbound, held
             bot.on_dtmf = lambda digit: self._dtmf(name, call, digit)
             if sid:
                 self.calls[sid] = call
@@ -395,6 +411,8 @@ class PhoneLine:
             except asyncio.TimeoutError:
                 logger.warning("phone %s: no dial-in ready event; dialing anyway", room.name)
         except BaseException:
+            if held is not None:
+                held.release()
             await self._end(call, room.name)
             raise
         logger.info(
@@ -441,7 +459,8 @@ class PhoneLine:
             meta = json.dumps({"phone_number": number, **(metadata or {})})
         frm = self.config.twilio_phone_number
         caller = caller_from_twilio({"From": number, "To": frm})
-        call = await self._prepare(caller, metadata=meta, outbound=True)
+        held = await self.runner.capacity.reserve()
+        call = await self._prepare(caller, metadata=meta, outbound=True, held=held)
         dial_id = secrets.token_urlsafe(9)
         self.dialing[dial_id] = call
         url = f"{self.public_url}{VOICE_PATH}/{self.config.token}?dial={dial_id}"
@@ -469,6 +488,8 @@ class PhoneLine:
             return web.json_response({"error": 'send {"phone_number": "+1..."}'}, status=400)
         try:
             call = await self.dial(number, body.get("metadata"))
+        except Full as e:
+            return self.runner.capacity.full_response(e.reason)
         except PermissionError as e:
             return web.json_response({"error": str(e)}, status=403)
         except ValueError as e:
@@ -599,6 +620,8 @@ class PhoneLine:
 
     async def _end(self, call: PhoneCall | None, room: str) -> None:
         if call is not None:
+            if call.held is not None:
+                call.held.release()
             self.calls.pop(call.sid, None)
             for k, v in list(self.dialing.items()):
                 if v is call:

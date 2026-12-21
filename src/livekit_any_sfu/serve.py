@@ -12,11 +12,15 @@ import logging
 import os
 import re
 import shutil
+import signal
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 from aiohttp import web
+
+from .capacity import Capacity
 
 logger = logging.getLogger("livekit_any_sfu")
 
@@ -35,7 +39,9 @@ def serve(
     """Serve ``await make_app(public_url)`` until interrupted (blocking).
 
     Without ``public_url``, a ``cloudflared`` quick tunnel to ``port`` provides one when
-    ``tunnel`` is on and ``cloudflared`` is installed.
+    ``tunnel`` is on and ``cloudflared`` is installed. If the app holds a ``Capacity``
+    (``CAPACITY``), the first SIGTERM or Ctrl-C drains it before stopping; a second stops at
+    once.
     """
     if not logging.getLogger().handlers:
         logging.basicConfig(
@@ -65,13 +71,61 @@ def serve(
         logger.info("ready: open %s", url)
         return app
 
-    web.run_app(
-        build(),
-        host=host,
-        port=port,
-        access_log=None,  # SFU callback URLs can carry secrets in the query string
-        print=None,
-    )
+    async def main() -> None:
+        app = await build()
+        runner = web.AppRunner(
+            app,
+            access_log=None,  # SFU callback URLs can carry secrets in the query string
+            handle_signals=False,
+        )
+        await runner.setup()
+        await web.TCPSite(runner, host, port).start()
+        stop = asyncio.Event()
+        try:
+            with on_stop_signals(app.get(CAPACITY), stop.set):
+                await stop.wait()
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(main())
+
+
+CAPACITY = web.AppKey("capacity", Capacity)
+
+
+@contextlib.contextmanager
+def on_stop_signals(capacity: Capacity | None, stop: Callable[[], None]) -> Any:
+    """While inside: the first SIGTERM or SIGINT drains ``capacity`` (if any) and then calls
+    ``stop``; a second calls ``stop`` at once."""
+    loop = asyncio.get_running_loop()
+    draining: list[asyncio.Task[Any]] = []
+
+    async def drain_then_stop() -> None:
+        assert capacity is not None
+        await capacity.drain()
+        stop()
+
+    def on_signal() -> None:
+        if capacity is None or draining:
+            if draining:
+                logger.warning("second stop signal: ending live calls now")
+            stop()
+            return
+        draining.append(loop.create_task(drain_then_stop()))
+
+    signals = (signal.SIGINT, signal.SIGTERM)
+    installed = []
+    for sig in signals:
+        with contextlib.suppress(NotImplementedError, RuntimeError):  # Windows, not main thread
+            loop.add_signal_handler(sig, on_signal)
+            installed.append(sig)
+    try:
+        yield on_signal
+    finally:
+        for sig in installed:
+            loop.remove_signal_handler(sig)
+        for t in draining:
+            t.cancel()
 
 
 async def quick_tunnel(port: int) -> tuple[str, Callable[[], None]]:

@@ -501,3 +501,34 @@ def test_update_env_file(tmp_path):
     assert f.read_text() == "A=1\n" and (f.stat().st_mode & 0o777) == 0o600
     update_env_file(f, {"A": "2", "B": "3"})
     assert f.read_text() == "A=2\nB=3\n"
+
+
+# -- capacity --------------------------------------------------------------------------------
+
+
+async def test_a_full_box_turns_phone_calls_away(env):
+    from livekit_any_sfu.serve import CAPACITY
+
+    client, cf, jobs = env
+    capacity = client.server.app[CAPACITY]
+    capacity.max_calls = 0
+    assert await send_event(client, cf, "sip.incoming_call") == 204
+    await wait_for(lambda: ("reject", "call-1") in cf.log)  # the provider can try elsewhere
+    assert not any(e[0] in ("ingest", "accept") for e in cf.log)
+    assert capacity.refused["max_calls"] == 1 and capacity.active == 0
+    # Twilio's voice URL answers 503, so Twilio tries the number's fallback URL
+    r = await client.post("/sip/twiml/tok-123", data={"To": "+18253603702", "CallSid": "CA1"})
+    assert r.status == 503 and r.headers["Retry-After"] == "10"
+
+
+async def test_a_phone_call_counts_until_it_ends(env):
+    from livekit_any_sfu.serve import CAPACITY
+
+    client, cf, jobs = env
+    capacity = client.server.app[CAPACITY]
+    await send_event(client, cf, "sip.incoming_call")
+    await wait_for(lambda: len(jobs.callers) == 1)
+    assert capacity.running == 1 and capacity.active == 1
+    await send_event(client, cf, "sip.call_ended", reason="caller_bye")
+    await wait_for(lambda: capacity.running == 0)
+    assert capacity.active == 0 and capacity.started == 1
