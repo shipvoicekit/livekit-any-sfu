@@ -13,5 +13,5 @@ Each page has the problem, what "done" looks like and a few stretch goals, never
 | [Sales call agent that sends what the caller asks for](sales-call-agent.md) | Pitches, sends the price list mid-call and books the callback |
 | [Same agent on three transports, latency compared](three-transports.md) | One agent, three media servers, measured side by side |
 | [A new transport: WHIP, Janus or Vonage](new-transport.md) | Your media server, with an unchanged LiveKit agent |
-| [Live captions and translation](live-captions.md) | Both sides' words on screen as they speak, in any language (coming in 0.5) |
-| [See-my-screen help desk](see-my-screen.md) | A support agent that looks at what the user shares (coming in 0.5) |
+| [Live captions and translation](live-captions.md) | Both sides' words on screen as they speak, in any language (coming in 0.6) |
+| [See-my-screen help desk](see-my-screen.md) | A support agent that looks at what the user shares (coming in 0.6) |

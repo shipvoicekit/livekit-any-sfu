@@ -1,6 +1,6 @@
 # See-my-screen help desk
 
-Needs livekit-any-sfu 0.5, coming soon.
+Needs livekit-any-sfu 0.6, coming soon.
 
 ## The problem
 

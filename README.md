@@ -76,8 +76,8 @@ own repo with `livekit-any-sfu` as a dependency, then add it to [BUILDS.md](BUIL
 | [Call-me-back reminder bot](docs/ideas/call-me-back.md) | Calls people back at the time they asked for |
 | [Same agent on three transports, latency compared](docs/ideas/three-transports.md) | One agent, three media servers, measured side by side |
 | [A new transport: WHIP, Janus or Vonage](docs/ideas/new-transport.md) | Your media server, with an unchanged LiveKit agent |
-| [Live captions and translation](docs/ideas/live-captions.md) | Both sides' words on screen as they speak, in any language (coming in 0.5) |
-| [See-my-screen help desk](docs/ideas/see-my-screen.md) | A support agent that looks at what the user shares (coming in 0.5) |
+| [Live captions and translation](docs/ideas/live-captions.md) | Both sides' words on screen as they speak, in any language (coming in 0.6) |
+| [See-my-screen help desk](docs/ideas/see-my-screen.md) | A support agent that looks at what the user shares (coming in 0.6) |
 
 </details>
 
