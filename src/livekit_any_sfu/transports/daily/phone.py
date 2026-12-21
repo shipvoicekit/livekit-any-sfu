@@ -280,6 +280,7 @@ class PhoneLine:
         rest: DailyREST,
         config: PhoneConfig,
         public_url: str,
+        box_url: str = "",
         bot_factory: Callable[..., DailyBot] = DailyBot,
         ready_timeout_s: float = READY_TIMEOUT_S,
         no_show_s: float = NO_SHOW_S,
@@ -289,6 +290,9 @@ class PhoneLine:
         self.rest = rest
         self.config = config
         self.public_url = public_url.rstrip("/")
+        # with many servers behind public_url, this one's own address: Twilio's requests about
+        # a call this server holds (its REFER, its transfer, an answered call it placed) come here
+        self.box_url = (box_url or public_url).rstrip("/")
         self.bot_factory = bot_factory
         self.ready_timeout_s = ready_timeout_s
         self.no_show_s = no_show_s
@@ -307,11 +311,11 @@ class PhoneLine:
 
     @property
     def refer_url(self) -> str:
-        return f"{self.public_url}{REFER_PATH}/{self.config.token}"
+        return f"{self.box_url}{REFER_PATH}/{self.config.token}"
 
     @property
     def transfer_done_url(self) -> str:
-        return f"{self.public_url}{TRANSFER_DONE_PATH}/{self.config.token}"
+        return f"{self.box_url}{TRANSFER_DONE_PATH}/{self.config.token}"
 
     async def _twilio_params(self, request: web.Request) -> dict[str, str]:
         """Twilio's form, after checking the token and (with an auth token) the signature."""
@@ -319,10 +323,15 @@ class PhoneLine:
             raise web.HTTPNotFound()
         params = {k: str(v) for k, v in (await request.post()).items()}
         if self.config.twilio_auth_token:
-            url = self.public_url + request.path_qs
-            expected = twilio_signature(url, params, self.config.twilio_auth_token)
+            # Twilio signs the URL it called: the shared address, or this server's own
             got = request.headers.get("X-Twilio-Signature", "")
-            if not hmac.compare_digest(expected, got):
+            if not any(
+                hmac.compare_digest(
+                    twilio_signature(base + request.path_qs, params, self.config.twilio_auth_token),
+                    got,
+                )
+                for base in {self.public_url, self.box_url}
+            ):
                 logger.warning("twilio: bad signature, rejected")
                 raise web.HTTPForbidden()
         return params
@@ -463,7 +472,7 @@ class PhoneLine:
         call = await self._prepare(caller, metadata=meta, outbound=True, held=held)
         dial_id = secrets.token_urlsafe(9)
         self.dialing[dial_id] = call
-        url = f"{self.public_url}{VOICE_PATH}/{self.config.token}?dial={dial_id}"
+        url = f"{self.box_url}{VOICE_PATH}/{self.config.token}?dial={dial_id}"
         try:
             sid = await self.twilio.create_call(
                 to=number, from_=frm, url=url, timeout_s=RING_S, time_limit_s=self.config.max_call_s

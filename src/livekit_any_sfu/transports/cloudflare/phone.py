@@ -50,7 +50,7 @@ from aiohttp import web
 from livekit import rtc
 
 from ...audio import PcmAudioInput, PcmFormat
-from ...capacity import Full, Reservation
+from ...capacity import RETRY_AFTER_S, Full, Reservation
 from ...runner import Caller, CallRunner
 from ...serve import update_env_file
 from .api import CloudflareError, RealtimeSFU
@@ -63,6 +63,20 @@ WEBHOOK_PATH = "/sip/webhook"
 TWIML_PATH = "/sip/twiml"
 PHONE_FORMAT = PcmFormat(sample_rate=8000, channels=1, frame_ms=20)
 CONNECT_TIMEOUT = 35.0  # Cloudflare ends a call the provider never ACKs after 32 s
+# Cloudflare retries a webhook that gets 5xx: up to three attempts in 20 s. A call nobody
+# took by then still rings until the 30 s decision window closes, so a full box rejects it
+# (busy) after the window for retries, unless another box has answered it.
+LAST_RESORT_S = 25.0
+# with many boxes, a call's other webhooks can reach another box: the box that owns a call
+# checks its state this often to hear that it ended
+WATCH_S = 3.0
+_DECIDED = ("SIP_CALL_STATUS_ACCEPTED", "SIP_CALL_STATUS_CONNECTED", "SIP_CALL_STATUS_TERMINATED")
+
+
+class _Taken(Exception):
+    """Another box already answered (or the caller hung up): leave the call alone."""
+
+
 CONFIG_NAME = "livekit-any-sfu"
 
 # the .env keys phone calls use
@@ -296,8 +310,13 @@ class PhoneLine:
         adapters: CloudflareAdapters | CloudflareWebRTC,
         app_id: str,
         config: PhoneConfig,
+        shared: bool = False,
     ) -> None:
+        """``shared``: the webhook reaches many boxes through one address (``BOX_URL`` differs
+        from ``PUBLIC_URL``). A full box then answers the webhook 503, so Cloudflare retries
+        it and another box can take the call, and each box watches its own calls end."""
         self.runner = runner
+        self.shared = shared
         self.sfu = sfu
         self.adapters = adapters
         self.app_id = app_id
@@ -339,7 +358,14 @@ class PhoneLine:
             try:
                 held = await self.runner.capacity.reserve()
             except Full as e:
-                # a full box turns the call away, so the provider can try elsewhere
+                if self.shared:
+                    # not taken here: Cloudflare retries a 503, and the load balancer sends
+                    # the retry to a box with room
+                    logger.warning("sip %s: full (%s), left for another box", call_id[:8], e.reason)
+                    self._seen.pop(event["id"], None)  # a retry may find room here later
+                    self._spawn(self._reject_if_unanswered(call_id))
+                    return web.Response(status=503, headers={"Retry-After": str(RETRY_AFTER_S)})
+                # one box: turn the call away now, so the provider can try elsewhere
                 self._spawn(self._turn_away(call_id, e.reason))
             else:
                 self._spawn(self._answer(call_id, held))
@@ -358,6 +384,26 @@ class PhoneLine:
         task.add_done_callback(self._tasks.discard)
 
     # one call ------------------------------------------------------------------------------
+
+    async def _reject_if_unanswered(self, call_id: str) -> None:
+        """Every box was full: say busy rather than ring until the window closes."""
+        await asyncio.sleep(LAST_RESORT_S)
+        with contextlib.suppress(CloudflareError):  # 409: another box decided first
+            state = await self.sfu.sip_call(call_id)
+            if state.get("status") not in _DECIDED:
+                logger.warning("sip %s: no box had room, rejected as busy", call_id[:8])
+                await self.sfu.sip_reject(call_id, 486, "Busy Here")
+
+    async def _watch(self, call_id: str, t: Any) -> None:
+        """Hear that a call ended when its ``sip.call_ended`` went to another box."""
+        while not t.sip_ended.is_set():
+            await asyncio.sleep(WATCH_S)
+            with contextlib.suppress(CloudflareError):
+                state = await self.sfu.sip_call(call_id)
+                if state.get("status") == "SIP_CALL_STATUS_TERMINATED":
+                    logger.info("sip %s: ended (%s)", call_id[:8], state.get("terminatedReason"))
+                    t.sip_ended.set()
+                    await t.aclose()
 
     async def _turn_away(self, call_id: str, reason: str) -> None:
         logger.warning("sip %s: turned away, %s", call_id[:8], reason)
@@ -385,6 +431,8 @@ class PhoneLine:
                 )
                 t.adapters.append(ingest_id)
             t.mark("ingest")
+            if state.get("status") in _DECIDED:
+                raise _Taken(state.get("status"))
             caller = caller_from_state(call_id, state)
             # 2. answer, mixing the agent's track to the caller
             state = await self.sfu.sip_accept(
@@ -405,6 +453,13 @@ class PhoneLine:
                 )
                 t.adapters.append(egress_id)
             t.mark("egress")
+        except _Taken as e:  # a webhook retry reached this box after another one answered
+            logger.info("sip %s: already %s, not answering here", call_id[:8], e)
+            await t.aclose()
+            self._forget(call_id)
+            if held is not None:
+                held.release()
+            return
         except Exception as e:  # noqa: BLE001  any failure: free the line, never leave it ringing
             logger.error("sip %s: could not answer: %s", call_id[:8], e)
             with contextlib.suppress(CloudflareError):
@@ -427,9 +482,12 @@ class PhoneLine:
         # 4. the entrypoint; 5. hang up when it ends
         if held is not None:
             held.release()  # run_call counts the call from here
+        watch = asyncio.create_task(self._watch(call_id, t)) if self.shared else None
         try:
             await self.runner.run_call(f"sip-{t.id}", t, caller=caller)
         finally:
+            if watch is not None:
+                watch.cancel()
             if not t.sip_ended.is_set():
                 with contextlib.suppress(CloudflareError):
                     await self.sfu.sip_terminate(call_id, "agent_hangup")

@@ -69,6 +69,7 @@ def run_app(
     app_id: str | None = None,
     app_secret: str | None = None,
     public_url: str | None = None,
+    box_url: str | None = None,
     host: str = "0.0.0.0",
     port: int | None = None,
     tunnel: bool = True,
@@ -77,9 +78,13 @@ def run_app(
     """Serve ``server``'s entrypoint on Cloudflare Realtime SFU (blocking).
 
     Arguments fall back to the environment: ``app_id`` CF_APP_ID, ``app_secret``
-    CF_APP_SECRET, ``public_url`` PUBLIC_URL, ``port`` PORT (8080). Cloudflare dials this
-    server, so it needs a public https URL; without one, a cloudflared quick tunnel is used
-    if cloudflared is installed.
+    CF_APP_SECRET, ``public_url`` PUBLIC_URL, ``box_url`` BOX_URL, ``port`` PORT (8080).
+    Cloudflare dials this server, so it needs a public https URL; without one, a cloudflared
+    quick tunnel is used if cloudflared is installed.
+
+    With many servers behind one address, ``public_url`` is that shared address (the phone
+    webhook and the Twilio voice URL point at it) and ``box_url`` is this server's own: the
+    adapters dial it, and the browser sends the rest of its call there.
 
     Commands: ``start`` or ``dev`` (or none) serve; ``phone-setup`` creates the SIP dial-in
     address for phone calls and saves it to .env. With ``CF_SIP_CONFIG_ID`` and
@@ -89,6 +94,7 @@ def run_app(
     app_secret = app_secret or os.environ.get("CF_APP_SECRET", "")
     port = port or int(os.environ.get("PORT", "8080"))
     public_url = public_url or os.environ.get("PUBLIC_URL", "")
+    box_url = (box_url or os.environ.get("BOX_URL", "")).rstrip("/")
     command = sys.argv[1] if len(sys.argv) > 1 else "start"
     if command not in ("-h", "--help", "help"):
         missing = [n for n, v in (("CF_APP_ID", app_id), ("CF_APP_SECRET", app_secret)) if not v]
@@ -105,6 +111,11 @@ def run_app(
         # still do, for the webhook that announces each call
         if phone is None:
             tunnel, public_url = False, public_url or f"http://localhost:{port}"
+    if box_url and not public_url:
+        raise SystemExit(
+            "BOX_URL is set but PUBLIC_URL is not: set PUBLIC_URL to the address in front of "
+            "all the servers (the load balancer), and BOX_URL to this one's own."
+        )
 
     async def make_app(url: str) -> web.Application:
         return create_app(
@@ -112,6 +123,7 @@ def run_app(
             app_id=app_id,
             app_secret=app_secret,
             public_url=url,
+            box_url=box_url or None,
             playground=playground,
             phone=phone,
         )
@@ -140,10 +152,14 @@ _STATE = web.AppKey("cloudflare_state", object)
 
 
 class _State:
-    def __init__(self, server: AgentServer, sfu: RealtimeSFU | None, public_url: str) -> None:
+    def __init__(
+        self, server: AgentServer, sfu: RealtimeSFU | None, public_url: str, box_url: str
+    ) -> None:
         self.runner = CallRunner(server)
         self.sfu = sfu
         self.public_url = public_url
+        self.box_url = box_url
+        self.shared = box_url != public_url  # many servers behind public_url
         self.adapters: CloudflareAdapters | None = None
         self.http: aiohttp.ClientSession | None = None
         self.calls: dict[str, tuple[str, CloudflareTransport]] = {}  # id -> (browser, t)
@@ -158,6 +174,7 @@ def create_app(
     app_id: str = "",
     app_secret: str = "",
     public_url: str,
+    box_url: str | None = None,
     playground: bool = True,
     sfu: RealtimeSFU | None = None,
     phone: PhoneConfig | None = None,
@@ -166,11 +183,13 @@ def create_app(
 ) -> web.Application:
     """The aiohttp app ``run_app`` serves. Use it to mount the agent in your own app, or to
     test with a stand-in ``sfu``. With ``phone``, it also answers that SIP address's calls
-    and, if ``sync_webhook``, points the address's webhook at ``public_url`` on startup."""
+    and, if ``sync_webhook``, points the address's webhook at ``public_url`` on startup.
+    ``box_url`` (default ``public_url``) is this server's own address when many servers sit
+    behind ``public_url``: the adapters dial it and ``/api/call`` hands it to the browser."""
     transport = transport or os.environ.get("CF_TRANSPORT", "ws")
     if transport not in ("ws", "webrtc"):
         raise ValueError(f"CF_TRANSPORT must be ws or webrtc, not {transport!r}")
-    st = _State(server, sfu, public_url.rstrip("/"))
+    st = _State(server, sfu, public_url.rstrip("/"), (box_url or public_url).rstrip("/"))
     app = web.Application(middlewares=[_errors])
     app[_STATE] = st
     app[CAPACITY] = st.runner.capacity
@@ -185,11 +204,20 @@ def create_app(
             st.adapters = CloudflareWebRTC(st.sfu)  # type: ignore[assignment]
             logger.info("transport: the agent is a WebRTC peer of the SFU (experimental)")
         else:
-            st.adapters = CloudflareAdapters(st.sfu, st.public_url)
+            st.adapters = CloudflareAdapters(st.sfu, st.box_url)
         await st.runner.start()
+        if st.shared:
+            logger.info(
+                "one of many servers: this one is %s, all are at %s", st.box_url, st.public_url
+            )
         if phone is not None:
             st.phone = PhoneLine(
-                runner=st.runner, sfu=st.sfu, adapters=st.adapters, app_id=app_id, config=phone
+                runner=st.runner,
+                sfu=st.sfu,
+                adapters=st.adapters,
+                app_id=app_id,
+                config=phone,
+                shared=st.shared,
             )
             if sync_webhook:
                 await _phone.sync_webhook(st.sfu, phone, st.public_url)
@@ -286,7 +314,9 @@ async def _call(request: web.Request) -> web.Response:
         raise
     st.calls[t.id] = (browser_session, t)
     st.held[t.id] = held
-    return web.json_response({"callId": t.id, "offer": pulled["sessionDescription"]})
+    # with many servers, the rest of this call (answer, stats, hang-up) must reach this one
+    box = st.box_url if st.shared else ""
+    return web.json_response({"callId": t.id, "offer": pulled["sessionDescription"], "box": box})
 
 
 async def _answer(request: web.Request) -> web.Response:
@@ -367,6 +397,7 @@ environment:
                              installed, a quick tunnel is started for you
   PORT                       port to listen on (default 8080)
   CF_TRANSPORT               ws (default) or webrtc
+  BOX_URL                    with many servers behind PUBLIC_URL: this server's own https URL
   CF_SIP_*                   phone calls: written by phone-setup
   MAX_CALLS                  most live calls on this box (default: no limit)
   LOAD_THRESHOLD             refuse calls above this load_fnc value (default: off)

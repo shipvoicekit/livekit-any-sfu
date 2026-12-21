@@ -56,6 +56,7 @@ async def serve_room(
     port: int = 8080,
     capacity: Capacity | None = None,
     health_port: int | None = None,
+    box_url: str = "",
 ) -> None:
     """Run ``server`` in a Daily room until ``stop`` is set or Daily removes the bot.
 
@@ -84,7 +85,7 @@ async def serve_room(
     site: web.AppRunner | None = None
     stop_tunnel: Callable[[], None] | None = None
     if phone is not None:
-        line, site, stop_tunnel = await _start_phone(runner, rest, phone, public_url, port)
+        line, site, stop_tunnel = await _start_phone(runner, rest, phone, public_url, port, box_url)
     elif health_port:
         site = web.AppRunner(web.Application(), access_log=None)
         site.app.add_routes(runner.capacity.routes())
@@ -148,7 +149,12 @@ async def serve_room(
 
 
 async def _start_phone(
-    runner: CallRunner, rest: DailyREST, phone: PhoneConfig, public_url: str, port: int
+    runner: CallRunner,
+    rest: DailyREST,
+    phone: PhoneConfig,
+    public_url: str,
+    port: int,
+    box_url: str = "",
 ) -> tuple[PhoneLine, web.AppRunner, Callable[[], None] | None]:
     """Serve the Twilio voice URL on ``port``, behind ``public_url`` or a quick tunnel."""
     app = web.Application()
@@ -163,7 +169,12 @@ async def _start_phone(
             )
         url, stop_tunnel = await quick_tunnel(port)
     line = PhoneLine(
-        runner=runner, rest=rest, config=phone, public_url=url, twilio=phone.twilio_rest()
+        runner=runner,
+        rest=rest,
+        config=phone,
+        public_url=url,
+        box_url=box_url,
+        twilio=phone.twilio_rest(),
     )
     app.add_routes(line.routes())
     app.add_routes(runner.capacity.routes())
@@ -209,6 +220,12 @@ def run_app(
         print(_HELP.format(prog=os.path.basename(sys.argv[0])))
         return
     public_url = public_url if public_url is not None else os.environ.get("PUBLIC_URL", "")
+    box_url = os.environ.get("BOX_URL", "")
+    if box_url and not public_url:
+        raise SystemExit(
+            "BOX_URL is set but PUBLIC_URL is not: set PUBLIC_URL to the address in front of "
+            "all the servers (the load balancer), and BOX_URL to this one's own."
+        )
     port = port or int(os.environ.get("PORT", "8080"))
     if args and args[0] == "phone-setup":
         _phone.phone_setup(env_path=Path(".env"), public_url=public_url)
@@ -243,6 +260,7 @@ def run_app(
                 port=port,
                 capacity=capacity,
                 health_port=int(health) if health else None,
+                box_url=box_url,
             )
 
     daily.Daily.init()
@@ -321,6 +339,8 @@ environment:
   PUBLIC_URL       https URL Twilio reaches this server at (default: a cloudflared quick
                    tunnel, whose URL changes on every start)
   PORT             port for the voice URL (default 8080)
+  BOX_URL          with many servers behind PUBLIC_URL: this server's own https URL, where
+                   Twilio sends what it asks about calls this server holds
   HEALTH_PORT      without phone calls: serve /healthz, /readyz and /metrics on this port
                    (with them, they are on PORT)
   MAX_CALLS        most live calls on this box (default: no limit)

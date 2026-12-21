@@ -19,8 +19,8 @@ a process manager, with the environment variables from the [reference](environme
   would break.
 - **WebSocket upgrades** on `/cf-adapter/` if a proxy or load balancer sits in front of a
   Cloudflare server.
-- **One process per server.** Calls are not dispatched across machines. To run several
-  servers, give each its own SFU app or phone number.
+- **One process per server.** To run several behind one address, set `BOX_URL` on each; see
+  [below](#many-servers-behind-one-address).
 - **Room lifetime** on Daily: a created room lives `DAILY_ROOM_TTL` seconds (default 7200),
   then the program exits. Set `DAILY_ROOM_URL` to a room you manage, or restart the process
   when it exits.
@@ -69,6 +69,36 @@ A Daily server without phone calls has no HTTP port; set `HEALTH_PORT` to serve 
 
 Give a container orchestrator a stop grace period as long as `DRAIN_TIMEOUT`, or live calls
 end when it kills the process.
+
+## Many servers behind one address
+
+Put a load balancer in front of the servers and set two addresses on each:
+
+| Setting | |
+| --- | --- |
+| `PUBLIC_URL` | the load balancer, the same on every server. The phone webhook and the Twilio voice URL point here |
+| `BOX_URL` | this server's own address, different on each. The load balancer sends `BOX_URL` paths to this server only |
+
+The simplest `BOX_URL` is a path on the load balancer, such as `https://agent.example.com/box1`,
+with the load balancer sending `/box1/...` to that server and stripping the prefix. Then no
+server needs a public name of its own.
+
+The load balancer sends everything else to any server whose `/readyz` answers 200. That
+server owns the call, and the rest of the call comes back to it:
+
+- **Browser calls.** `/api/call` answers with `box`, the server's `BOX_URL`. The page sends
+  the answer, stats and hang-up there. The playground does this; a page of your own should too.
+- **Cloudflare WebSocket adapters** dial `BOX_URL`. In WebRTC mode the agent dials out and
+  nothing comes back.
+- **Cloudflare phone calls.** A full or draining server answers the webhook with 503.
+  Cloudflare retries a 5xx up to three times in 20 seconds, and the load balancer sends the
+  retry to a server with room. If no server took the call after 25 seconds, the caller hears
+  busy (SIP 486). The call's later webhooks may reach another server, so the owner checks the
+  call's state every 3 seconds to hear that it ended.
+- **Daily phone calls.** Twilio's requests about a call (its transfer, an answered call the
+  server placed) go to the owner's `BOX_URL`.
+
+With `BOX_URL` unset, or equal to `PUBLIC_URL`, a server works alone exactly as before.
 
 ## Size
 

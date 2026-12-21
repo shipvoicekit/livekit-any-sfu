@@ -276,3 +276,41 @@ async def test_a_phone_call_holds_its_place_from_ring_to_hang_up(phone):
     assert cap.active == 1
     client.person_leaves("pstn-1")
     await wait_for(lambda: cap.running == 0 and cap.active == 0)
+
+
+# -- many servers ----------------------------------------------------------------------------
+
+
+async def test_twilio_asks_this_server_about_its_own_calls(phone):
+    box = "https://lb.example.com/box2"
+    line = PhoneLine(
+        runner=phone.runner,
+        rest=phone.rest,
+        config=PhoneConfig(TOKEN, twilio_auth_token="secret"),
+        public_url=PUBLIC,
+        box_url=box,
+    )
+    # what Twilio calls back about a call this server holds comes here, not to any server
+    assert line.refer_url.startswith(box + "/") and line.transfer_done_url.startswith(box + "/")
+    # Twilio signs the URL it called: the shared one, or this server's own
+    app = web.Application()
+    app.add_routes(line.routes())
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    try:
+        params = {"CallSid": "CAffffffffffffff1", "From": "+15550001111", "To": "+18005550000"}
+        for base in (PUBLIC, box):
+            sig = twilio_signature(f"{base}{VOICE_PATH}/{TOKEN}", params, "secret")
+            r = await client.post(
+                f"{VOICE_PATH}/{TOKEN}", data=params, headers={"X-Twilio-Signature": sig}
+            )
+            assert r.status == 200
+            params["CallSid"] = "CAffffffffffffff2"
+        sig = twilio_signature(f"https://other.example{VOICE_PATH}/{TOKEN}", params, "secret")
+        r = await client.post(
+            f"{VOICE_PATH}/{TOKEN}", data=params, headers={"X-Twilio-Signature": sig}
+        )
+        assert r.status == 403
+    finally:
+        await line.aclose()
+        await client.close()

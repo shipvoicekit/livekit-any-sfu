@@ -142,6 +142,9 @@ class FakeCloudflare:
         self.closed: list[str] = []
         self.webhook_url = "https://old.example/sip/webhook"
         self.accept_error: Exception | None = None
+        self.accepted: set[str] = set()
+        self.status: dict[str, str] = {}
+        self.rejected: dict[str, int] = {}
         self.callers = {
             "call-1": "sip:+12363040676@pstn.twilio.com",
             "call-2": "sip:+15550000002@pstn.twilio.com",
@@ -186,7 +189,12 @@ class FakeCloudflare:
         self.log.append(("get_call", call_id))
         return {
             "callId": call_id,
-            "status": "SIP_CALL_STATUS_CONNECTED",
+            "status": self.status.get(
+                call_id,
+                "SIP_CALL_STATUS_CONNECTED"
+                if call_id in self.accepted
+                else "SIP_CALL_STATUS_PENDING",
+            ),
             "sipFrom": self.callers.get(call_id, ""),
             "sipTo": "sips:u1@sip.rtc.live.cloudflare.com",
             "callsIngress": {"sessionId": f"caller-session-{call_id}", "trackName": "caller"},
@@ -196,10 +204,12 @@ class FakeCloudflare:
         self.log.append(("accept", call_id, mix))
         if self.accept_error:
             raise self.accept_error
+        self.accepted.add(call_id)
         return {"status": "SIP_CALL_STATUS_ACCEPTED"}
 
     async def sip_reject(self, call_id, status_code=480, reason=""):
         self.log.append(("reject", call_id))
+        self.rejected[call_id] = status_code
 
     async def sip_terminate(self, call_id, reason="agent_hangup"):
         self.log.append(("terminate", call_id, reason))
