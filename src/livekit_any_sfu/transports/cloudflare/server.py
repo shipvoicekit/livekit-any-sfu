@@ -100,11 +100,10 @@ def run_app(
         return
     phone = PhoneConfig.from_env()
     if os.environ.get("CF_TRANSPORT") == "webrtc":
-        # the agent dials Cloudflare itself: no adapter dials in, so no public URL needed
-        tunnel, public_url = False, public_url or f"http://localhost:{port}"
-        if phone is not None:
-            logger.warning("phone calls need CF_TRANSPORT=ws; not answering them")
-            phone = None
+        # the agent dials Cloudflare itself, so browser calls need no public URL; phone calls
+        # still do, for the webhook that announces each call
+        if phone is None:
+            tunnel, public_url = False, public_url or f"http://localhost:{port}"
 
     async def make_app(url: str) -> web.Application:
         return create_app(
