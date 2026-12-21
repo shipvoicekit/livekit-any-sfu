@@ -301,3 +301,13 @@ async def test_webrtc_phone_caller_hangs_up(env):
     assert await send_event(client, "sip.call_ended") == 204
     await wait_for(lambda: jobs.shutdowns == 1)
     assert not any(e[0] == "terminate" for e in cf.log)  # the caller already left
+
+
+async def test_webrtc_phone_full_box_turns_the_call_away(env):
+    from livekit_any_sfu.serve import CAPACITY
+
+    client, cf, jobs = env
+    client.server.app[CAPACITY].max_calls = 0
+    assert await send_event(client, "sip.incoming_call") == 204
+    await wait_for(lambda: ("reject", "call-1") in cf.log)
+    assert not any(e[0] in ("publish", "accept") for e in cf.log)

@@ -35,4 +35,5 @@ python agent.py [start | dev | phone-setup | dial +1...] [--keep-room]
 | Command | What it does |
 | --- | --- |
 | `python agent.py --help` | list the commands and environment variables |
-| Ctrl-C or SIGTERM | end the calls, delete rooms the server created, stop the agent server |
+| Ctrl-C or SIGTERM | stop taking calls, wait for live ones (up to `DRAIN_TIMEOUT`), delete rooms the server created, stop the agent server |
+| a second Ctrl-C or SIGTERM | end live calls now and stop |

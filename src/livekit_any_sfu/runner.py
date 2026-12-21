@@ -45,6 +45,7 @@ from livekit.agents import AgentServer, AgentSession, JobContext, get_job_contex
 from livekit.agents.ipc.mock_room import create_mock_room
 from livekit.agents.worker import JobExecutorType, ServerEnvOption
 
+from .capacity import Capacity
 from .session import Transport, attach
 
 logger = logging.getLogger("livekit_any_sfu")
@@ -342,8 +343,9 @@ def _bind(call: _Call, ctx: JobContext, session: AgentSession) -> None:
 class CallRunner:
     """Runs ``server``'s entrypoint for each call handed to ``run_call``."""
 
-    def __init__(self, server: AgentServer) -> None:
+    def __init__(self, server: AgentServer, capacity: Capacity | None = None) -> None:
         self.server = server
+        self.capacity = capacity or Capacity.from_env(server)
         self._task: asyncio.Task[None] | None = None
         self._calls: set[asyncio.Task[None]] = set()
 
@@ -381,6 +383,20 @@ class CallRunner:
         sets who the job's remote participant is, ``metadata`` the job's metadata, and
         ``control`` what the job's phone controls act on.
         """
+        self.capacity.call_started()
+        try:
+            await self._run(name, transport, caller, metadata, control)
+        finally:
+            self.capacity.call_ended()
+
+    async def _run(
+        self,
+        name: str,
+        transport: Transport,
+        caller: Caller | None,
+        metadata: str,
+        control: CallControl | None,
+    ) -> None:
         call = _Call(transport, asyncio.get_running_loop(), caller, metadata, control)
         _calls[name] = call
         try:
@@ -434,12 +450,13 @@ class CallRunner:
         metadata: str = "",
         control: CallControl | None = None,
     ) -> asyncio.Task[None]:
-        """``run_call`` as a task the runner keeps track of."""
-        task = asyncio.create_task(
-            self.run_call(name, transport, caller=caller, metadata=metadata, control=control)
-        )
+        """``run_call`` as a task the runner keeps track of. The call counts from now, so a
+        place released just before this is never seen free."""
+        self.capacity.call_started()
+        task = asyncio.create_task(self._run(name, transport, caller, metadata, control))
         self._calls.add(task)
         task.add_done_callback(self._calls.discard)
+        task.add_done_callback(lambda _: self.capacity.call_ended())
         return task
 
     async def aclose(self) -> None:

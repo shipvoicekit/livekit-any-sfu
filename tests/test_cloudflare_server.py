@@ -282,3 +282,55 @@ async def test_unknown_call_is_rejected(env):
     assert r.status == 404
     r = await client.get("/cf-adapter/nope/in?t=x")
     assert r.status == 403
+
+
+# -- capacity --------------------------------------------------------------------------------
+
+
+async def test_a_full_box_refuses_new_browser_calls_and_counts_live_ones(env):
+    from livekit_any_sfu.serve import CAPACITY
+
+    client, sfu, jobs = env
+    capacity = client.server.app[CAPACITY]
+    capacity.max_calls = 1
+    assert (await client.get("/readyz")).status == 200
+    call_id = await start_call(client)
+    await wait_for(lambda: call_id in jobs.sessions)
+    assert capacity.running == 1 and capacity.active == 1
+    assert (await client.get("/readyz")).status == 503
+
+    r = await client.post("/api/publish", json={"sdp": "v=0 offer", "mid": "0"})
+    session_id = (await r.json())["sessionId"]
+    r = await client.post("/api/call", json={"sessionId": session_id})
+    assert r.status == 503 and r.headers["Retry-After"] == "10"
+    assert (await r.json())["error"] == "not taking calls: max_calls"
+
+    await client.post("/api/hangup", json={"callId": call_id})
+    await wait_for(lambda: capacity.running == 0)
+    assert capacity.active == 0 and (await client.get("/readyz")).status == 200
+
+
+async def test_a_call_hung_up_before_it_starts_frees_its_place(env):
+    from livekit_any_sfu.serve import CAPACITY
+
+    client, *_ = env
+    capacity = client.server.app[CAPACITY]
+    r = await client.post("/api/publish", json={"sdp": "v=0 offer", "mid": "0"})
+    session_id = (await r.json())["sessionId"]
+    r = await client.post("/api/call", json={"sessionId": session_id})
+    call_id = (await r.json())["callId"]
+    assert capacity.active == 1 and capacity.running == 0
+    await client.post("/api/hangup", json={"callId": call_id})
+    assert capacity.active == 0
+
+
+async def test_a_draining_box_refuses_new_calls(env):
+    from livekit_any_sfu.serve import CAPACITY
+
+    client, *_ = env
+    await client.server.app[CAPACITY].drain()
+    r = await client.post("/api/publish", json={"sdp": "v=0 offer", "mid": "0"})
+    session_id = (await r.json())["sessionId"]
+    r = await client.post("/api/call", json={"sessionId": session_id})
+    assert r.status == 503 and (await r.json())["error"] == "not taking calls: draining"
+    assert (await client.get("/healthz")).status == 200

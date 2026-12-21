@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Calls per server, health and drain, as LiveKit's agent servers do. `MAX_CALLS` and
+  `LOAD_THRESHOLD` (or the `AgentServer`'s own `load_threshold` and `load_fnc`) cap the
+  calls one server takes; a full server answers new browser calls and Twilio voice URLs with
+  503 and rejects Cloudflare SIP calls, so they can go elsewhere. `/healthz`, `/readyz` and
+  `/metrics` (Prometheus) report its state. SIGTERM or Ctrl-C drains: no new calls, live
+  ones finish, up to `DRAIN_TIMEOUT` (the `AgentServer`'s `drain_timeout`, one hour); a
+  second signal stops at once. Unset, a single server only changes in one way: it now
+  drains on stop.
+
 - Cloudflare: phone calls in WebRTC mode (`CF_TRANSPORT=webrtc`). The agent's own peer
   publishes its voice and pulls the SIP caller's track like a browser mic; aiortc decodes
   whatever codec Cloudflare offers for it (G.711 or Opus) and the audio is resampled to the

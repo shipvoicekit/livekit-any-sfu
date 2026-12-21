@@ -8,6 +8,10 @@ Every setting can come from the environment. Arguments to `run_app` take precede
 | --- | --- | --- |
 | `PUBLIC_URL` | Cloudflare; Daily phone calls | https URL that reaches this server; unset starts a cloudflared quick tunnel |
 | `PORT` | both | port to listen on (default 8080) |
+| `MAX_CALLS` | both | the most calls at once (default: no limit) |
+| `LOAD_THRESHOLD` | both | refuse new calls above this `load_fnc` value (default: off) |
+| `DRAIN_TIMEOUT` | both | seconds a stopping server waits for live calls (default 3600) |
+| `HEALTH_PORT` | Daily | without phone calls: serve `/healthz`, `/readyz` and `/metrics` on this port |
 
 ## Cloudflare Realtime SFU
 
