@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Cloudflare: phone calls in WebRTC mode (`CF_TRANSPORT=webrtc`). The agent's own peer
+  publishes its voice and pulls the SIP caller's track like a browser mic; aiortc decodes
+  whatever codec Cloudflare offers for it (G.711 or Opus) and the audio is resampled to the
+  agent's wire format in one place, `webrtc.WireResampler`. The webhook still needs a
+  public URL.
+
 - Cloudflare: an optional WebRTC connection for the agent. With `CF_TRANSPORT=webrtc` and the
   `webrtc` extra, the agent joins Cloudflare Realtime SFU as a WebRTC peer itself (aiortc),
   with no WebSocket adapters and no public URL. Browser audio calls only for now; phone

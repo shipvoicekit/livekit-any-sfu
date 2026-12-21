@@ -26,6 +26,7 @@ import secrets
 import time
 from typing import Any
 
+import numpy as np
 from aiohttp import web
 
 from ...audio import PcmAudioInput, PcmAudioOutput
@@ -89,6 +90,45 @@ def _agent_track() -> Any:
     return AgentTrack()
 
 
+class WireResampler:
+    """Decoded audio from aiortc, in whatever shape it arrives, as 20 ms frames of the wire
+    format (48 kHz stereo s16).
+
+    A browser's Opus already decodes to 48 kHz stereo and passes straight through. A phone
+    caller's SIP track is G.711 (PCMA or PCMU, 8 kHz mono) at Cloudflare: when it reaches us
+    that way, aiortc decodes the payload type it negotiated to s16 and this resamples it. Once
+    Cloudflare delivers SIP tracks as Opus or PCM, only the pass-through is left.
+    """
+
+    def __init__(self) -> None:
+        self._resampler: Any = None
+        self._buf = b""
+
+    def __call__(self, frame: Any) -> list[bytes]:
+        if (
+            frame.format.name == "s16"
+            and frame.layout.name == "stereo"
+            and frame.sample_rate == WIRE_FORMAT.sample_rate
+            and not self._buf
+            and frame.samples == WIRE_FORMAT.frame_samples
+        ):
+            return [bytes(frame.planes[0])[: WIRE_FORMAT.frame_bytes]]
+        if self._resampler is None:
+            import av
+
+            # to mono, then both channels by hand: an up-mix would lower the level by 3 dB
+            self._resampler = av.AudioResampler(
+                format="s16", layout="mono", rate=WIRE_FORMAT.sample_rate
+            )
+        for out in self._resampler.resample(frame):
+            mono = np.frombuffer(bytes(out.planes[0])[: out.samples * 2], dtype=np.int16)
+            self._buf += np.repeat(mono, 2).tobytes()
+        n = WIRE_FORMAT.frame_bytes
+        frames = [self._buf[i : i + n] for i in range(0, len(self._buf) - n + 1, n)]
+        self._buf = self._buf[len(frames) * n :]
+        return frames
+
+
 class WebRTCTransport:
     """One call: the agent's own PeerConnection to the SFU."""
 
@@ -99,6 +139,7 @@ class WebRTCTransport:
         self.closed = asyncio.Event()
         self.agent_track: dict[str, str] | None = None
         self.session_id = ""
+        self.caller_audio = ""  # what the caller's track decodes to, for the logs
         self._loop = asyncio.get_running_loop()
         self._seq = 0
         self._reader: asyncio.Task[None] | None = None
@@ -132,16 +173,18 @@ class WebRTCTransport:
     async def _read(self, track: Any) -> None:
         from aiortc.mediastreams import MediaStreamError
 
+        to_wire = WireResampler()
         try:
             while True:
                 # a caller who left without hanging up stops sending: no audio is the end
                 frame = await asyncio.wait_for(track.recv(), CALLER_GONE_S)
-                if frame.format.name != "s16" or frame.layout.name != "stereo":
-                    continue  # aiortc's Opus decoder gives 48 kHz s16 stereo
-                self._seq = (self._seq + 1) & 0xFFFFFFFF
-                self.audio_input.push_pcm(
-                    bytes(frame.planes[0])[: WIRE_FORMAT.frame_bytes], self._seq
-                )
+                if not self.caller_audio:
+                    f = frame
+                    self.caller_audio = f"{f.sample_rate} Hz {f.layout.name} {f.format.name}"
+                    logger.info("call %s: caller audio arrives as %s", self.id, self.caller_audio)
+                for pcm in to_wire(frame):
+                    self._seq = (self._seq + 1) & 0xFFFFFFFF
+                    self.audio_input.push_pcm(pcm, self._seq)
         except (MediaStreamError, asyncio.TimeoutError):
             logger.info("call %s: caller audio ended", self.id)
             self._lost()
@@ -176,9 +219,13 @@ class WebRTCTransport:
             await asyncio.sleep(0.01)
 
     async def connect(self, caller_session: str, caller_track: str) -> None:
+        await self.publish()
+        await self.pull(caller_session, caller_track)
+
+    async def publish(self) -> dict[str, str]:
+        """Open the agent's session and push its track: our offer, Cloudflare's answer."""
         name = f"agent-{self.id}"
         self.session_id = await self.sfu.new_session()
-        # 1. push the agent's track: our offer, Cloudflare's answer
         tx = self.pc.addTransceiver(self.out, direction="sendonly")
         await self.pc.setLocalDescription(await self.pc.createOffer())
         await self._gathered()
@@ -188,17 +235,22 @@ class WebRTCTransport:
             [{"location": "local", "mid": tx.mid, "trackName": name}],
         )
         await self.pc.setRemoteDescription(_desc(answer))
-        # 2. pull the caller's microphone: Cloudflare's offer, our answer
+        self.agent_track = {"location": "remote", "sessionId": self.session_id, "trackName": name}
+        return self.agent_track
+
+    async def pull(self, caller_session: str, caller_track: str) -> None:
+        """Pull the caller's track (a browser mic or a SIP call): Cloudflare's offer, our answer."""
         pulled = await self.sfu.pull_tracks(
             self.session_id,
             [{"location": "remote", "sessionId": caller_session, "trackName": caller_track}],
         )
         if pulled.get("requiresImmediateRenegotiation"):
-            await self.pc.setRemoteDescription(_desc(pulled["sessionDescription"]))
+            offer = pulled["sessionDescription"]
+            logger.info("call %s: caller track offered as %s", self.id, _codecs(offer["sdp"]))
+            await self.pc.setRemoteDescription(_desc(offer))
             await self.pc.setLocalDescription(await self.pc.createAnswer())
             await self._gathered()
             await self.sfu.renegotiate(self.session_id, self.pc.localDescription.sdp)
-        self.agent_track = {"location": "remote", "sessionId": self.session_id, "trackName": name}
 
     async def aclose(self) -> None:
         self.closed.set()
@@ -211,6 +263,13 @@ class WebRTCTransport:
             await asyncio.wait_for(self.pc.close(), 5)
         except asyncio.TimeoutError:
             logger.warning("call %s: peer connection did not close in 5 s", self.id)
+
+
+def _codecs(sdp: str) -> str:
+    """The audio codecs in the last m-line of an SDP, for the logs: ``PCMA/8000 PCMU/8000``."""
+    last = sdp.split("m=audio")[-1]
+    maps = [line.split(" ", 1)[1] for line in last.splitlines() if line.startswith("a=rtpmap:")]
+    return " ".join(maps)
 
 
 def _desc(d: dict) -> Any:
@@ -239,6 +298,13 @@ class CloudflareWebRTC:
             await t.aclose()
             self.transports.pop(t.id, None)
             raise
+        asyncio.ensure_future(self._forget_when_closed(t))
+        return t
+
+    def track(self, t: WebRTCTransport) -> WebRTCTransport:
+        """Keep a transport made elsewhere (a phone call) until it closes, so ``close_all``
+        ends it too."""
+        self.transports[t.id] = t
         asyncio.ensure_future(self._forget_when_closed(t))
         return t
 

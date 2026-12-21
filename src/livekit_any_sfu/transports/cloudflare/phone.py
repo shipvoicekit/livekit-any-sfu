@@ -3,7 +3,8 @@
 A phone number at a provider (Twilio, Telnyx, ...) sends its calls to a Cloudflare SIP
 address. Cloudflare tells us about each call with a signed webhook; we answer it and the
 caller becomes a track in the SFU, which the WebSocket adapters connect to the agent like
-any other call:
+any other call (with ``CF_TRANSPORT=webrtc`` the agent's own WebRTC peer publishes its voice
+and pulls the caller's track instead):
 
     phone -> provider -> Cloudflare SIP -> caller's track -> egress adapter -> AgentSession
     AgentSession -> ingest adapter -> agent's track -> mixed back to the caller
@@ -53,6 +54,7 @@ from ...runner import Caller, CallRunner
 from ...serve import update_env_file
 from .api import CloudflareError, RealtimeSFU
 from .transport import CloudflareAdapters, CloudflareTransport
+from .webrtc import CloudflareWebRTC, WebRTCTransport
 
 logger = logging.getLogger("livekit_any_sfu.cloudflare.phone")
 
@@ -131,14 +133,16 @@ class G711AudioInput(PcmAudioInput):
         super().push_pcm(table[raw].tobytes(), seq)
 
 
-class PhoneTransport(CloudflareTransport):
-    """A Cloudflare transport whose caller audio is a SIP call's G.711 track."""
+class _PhoneCall:
+    """What a phone call adds to a transport: the SIP call id and when each setup step ended."""
 
-    def __init__(self, sfu: RealtimeSFU, sip_call_id: str, *, law: str = "auto") -> None:
-        super().__init__(sfu)
+    sip_call_id: str
+    marks: dict[str, float]
+    sip_ended: asyncio.Event
+
+    def _phone_init(self, sip_call_id: str) -> None:
         self.sip_call_id = sip_call_id
-        self.audio_input = G711AudioInput(law=law, stats=self.stats.inbound, label="CloudflareSIP")
-        self.marks: dict[str, float] = {"webhook": time.monotonic()}
+        self.marks = {"webhook": time.monotonic()}
         self.sip_ended = asyncio.Event()
 
     def mark(self, name: str) -> None:
@@ -147,6 +151,35 @@ class PhoneTransport(CloudflareTransport):
     def setup_ms(self) -> dict[str, int]:
         t0 = self.marks["webhook"]
         return {k: round((v - t0) * 1000) for k, v in self.marks.items() if k != "webhook"}
+
+
+class PhoneTransport(_PhoneCall, CloudflareTransport):
+    """A Cloudflare transport whose caller audio is a SIP call's G.711 track."""
+
+    def __init__(self, sfu: RealtimeSFU, sip_call_id: str, *, law: str = "auto") -> None:
+        super().__init__(sfu)
+        self._phone_init(sip_call_id)
+        self.audio_input = G711AudioInput(law=law, stats=self.stats.inbound, label="CloudflareSIP")
+
+    @property
+    def law(self) -> str:
+        return self.audio_input.law
+
+
+class WebRTCPhoneTransport(_PhoneCall, WebRTCTransport):
+    """A phone call on the WebRTC path: the agent's peer pulls the SIP caller's track.
+
+    aiortc decodes whatever codec Cloudflare offers for it (G.711 or Opus), and
+    ``webrtc.WireResampler`` turns it into the agent's wire format, so no ``G711AudioInput``.
+    """
+
+    def __init__(self, sfu: RealtimeSFU, sip_call_id: str) -> None:
+        super().__init__(sfu)
+        self._phone_init(sip_call_id)
+
+    @property
+    def law(self) -> str:
+        return self.caller_audio or "unknown"
 
 
 # -- webhook signature -----------------------------------------------------------------------
@@ -259,7 +292,7 @@ class PhoneLine:
         *,
         runner: CallRunner,
         sfu: RealtimeSFU,
-        adapters: CloudflareAdapters,
+        adapters: CloudflareAdapters | CloudflareWebRTC,
         app_id: str,
         config: PhoneConfig,
     ) -> None:
@@ -268,7 +301,9 @@ class PhoneLine:
         self.adapters = adapters
         self.app_id = app_id
         self.config = config
-        self.calls: dict[str, PhoneTransport] = {}  # Cloudflare callId -> transport
+        self.calls: dict[
+            str, PhoneTransport | WebRTCPhoneTransport
+        ] = {}  # Cloudflare callId -> transport
         self._seen: collections.OrderedDict[str, None] = collections.OrderedDict()
         self._connected: dict[str, asyncio.Event] = {}
         self._tasks: set[asyncio.Task[None]] = set()
@@ -318,17 +353,25 @@ class PhoneLine:
     # one call ------------------------------------------------------------------------------
 
     async def _answer(self, call_id: str) -> None:
-        t = PhoneTransport(self.sfu, call_id, law=self.config.law)
-        self.calls[call_id] = t
+        t: Any = (
+            WebRTCPhoneTransport(self.sfu, call_id)
+            if isinstance(self.adapters, CloudflareWebRTC)
+            else PhoneTransport(self.sfu, call_id, law=self.config.law)
+        )
         self.adapters.track(t)
-        track = f"agent-{t.id}"
+        self.calls[call_id] = t
         try:
             # 1. the agent's track, and who is calling, at the same time
-            (ingest_id, agent_session), state = await asyncio.gather(
-                self.sfu.adapter_ingest(track, self.adapters.endpoint(t, "out")),
-                self.sfu.sip_call(call_id),
-            )
-            t.adapters.append(ingest_id)
+            if isinstance(t, WebRTCPhoneTransport):
+                agent, state = await asyncio.gather(t.publish(), self.sfu.sip_call(call_id))
+                agent_session, track = agent["sessionId"], agent["trackName"]
+            else:
+                track = f"agent-{t.id}"
+                (ingest_id, agent_session), state = await asyncio.gather(
+                    self.sfu.adapter_ingest(track, self.adapters.endpoint(t, "out")),
+                    self.sfu.sip_call(call_id),
+                )
+                t.adapters.append(ingest_id)
             t.mark("ingest")
             caller = caller_from_state(call_id, state)
             # 2. answer, mixing the agent's track to the caller
@@ -340,10 +383,15 @@ class PhoneLine:
             state = await self._wait_connected(call_id, state)
             t.mark("connected")
             ingress = state["callsIngress"]
-            egress_id = await self.sfu.adapter_egress(
-                ingress["sessionId"], ingress["trackName"], self.adapters.endpoint(t, "in")
-            )
-            t.adapters.append(egress_id)
+            if isinstance(t, WebRTCPhoneTransport):
+                await t.pull(ingress["sessionId"], ingress["trackName"])
+            else:
+                egress_id = await self.sfu.adapter_egress(
+                    ingress["sessionId"],
+                    ingress["trackName"],
+                    self.adapters.endpoint(t, "in"),
+                )
+                t.adapters.append(egress_id)
             t.mark("egress")
         except Exception as e:  # noqa: BLE001  any failure: free the line, never leave it ringing
             logger.error("sip %s: could not answer: %s", call_id[:8], e)
@@ -373,7 +421,7 @@ class PhoneLine:
             logger.info(
                 "sip %s: ended, law=%s setup_ms=%s stats=%s",
                 call_id[:8],
-                t.audio_input.law,
+                t.law,
                 t.setup_ms(),
                 json.dumps(t.stats.as_dict()),
             )
@@ -402,7 +450,7 @@ class PhoneLine:
 
     def stats(self) -> dict[str, Any]:
         return {
-            cid: {"setup_ms": t.setup_ms(), "law": t.audio_input.law, **t.stats.as_dict()}
+            cid: {"setup_ms": t.setup_ms(), "law": t.law, **t.stats.as_dict()}
             for cid, t in self.calls.items()
         }
 
