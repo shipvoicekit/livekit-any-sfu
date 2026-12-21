@@ -254,8 +254,11 @@ def create_app(
         app.router.add_get("/api/phone", _phone_stats)
 
         async def twiml(request: web.Request) -> web.Response:
-            reason = await st.runner.capacity.reason_full()
-            if reason is not None:  # Twilio tries the number's fallback URL on a 503
+            # With one server, a full one says so here: Twilio then tries the number's
+            # fallback URL. With many, this answer does not pick the server (the SIP webhook
+            # that follows does), so any server answers it, full or not.
+            reason = None if st.shared else await st.runner.capacity.reason_full()
+            if reason is not None:
                 st.runner.capacity.refused[reason] += 1
                 return st.runner.capacity.full_response(reason)
             return await _phone.twiml(request, phone)

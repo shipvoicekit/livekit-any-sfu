@@ -373,3 +373,12 @@ async def test_a_retry_after_another_box_answered_is_left_alone(phones):
     assert [e for e in cf.log if e[0] == "accept"] == accepts  # no second answer
     assert not cf.rejected and "call-1" not in f.line("box2").calls
     assert f.capacity("box2").active == 0
+
+
+async def test_a_full_box_still_hands_twilio_the_sip_address(phones):
+    # Twilio's voice URL reaches whichever box the balancer picks; the SIP webhook that
+    # follows chooses the box with room, so a full box must not answer this one with 503
+    f, _ = phones
+    f.capacity("box1").max_calls = 0
+    r = await f.lb.post("/box1/sip/twiml/tok-123", data={"To": "+15550001111", "CallSid": "CA1"})
+    assert r.status == 200 and "<Dial" in await r.text()

@@ -96,7 +96,8 @@ server owns the call, and the rest of the call comes back to it:
   Cloudflare retries a 5xx up to three times in 20 seconds, and the load balancer sends the
   retry to a server with room. If no server took the call after 25 seconds, the caller hears
   busy (SIP 486). The call's later webhooks may reach another server, so the owner checks the
-  call's state every 3 seconds to hear that it ended.
+  call's state every 3 seconds to hear that it ended. A Twilio voice URL in front of
+  Cloudflare SIP is answered by any server, full or not, since the webhook picks the server.
 - **Daily phone calls.** Twilio's requests about a call (its transfer, an answered call the
   server placed) go to the owner's `BOX_URL`.
 
