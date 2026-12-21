@@ -3,7 +3,9 @@
 Phone calls on the Cloudflare transport use Cloudflare's
 [SIP dial-in](https://developers.cloudflare.com/realtime/sfu/features/sip/), which is in
 beta. Your provider sends the call to a Cloudflare SIP address, the caller becomes a track
-on the SFU, and the adapters connect it to your agent like a browser call.
+on the SFU, and the adapters connect it to your agent like a browser call. With
+`CF_TRANSPORT=webrtc` the agent pulls that track over WebRTC instead; setup and the webhook
+stay the same. See [Compare](compare.md#phone-calls) for the two side by side.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/guide-phone-cloudflare-dark.png">

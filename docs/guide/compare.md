@@ -79,15 +79,40 @@ each connection. The robot says five lines per call and times each reply.
 - LiveKit's memory is higher because its agent server keeps idle job processes ready, each
   with the models loaded. The Cloudflare transport runs calls side by side in one process.
 
-Video runs only on the WebSocket adapters today. Phone calls run on both: a phone call
-reaches the SFU as an ordinary track, and in WebRTC mode the agent pulls it just as it does
-a browser caller. The default stays `ws` until the WebRTC path has more real calls behind
-it.
+### Phone calls
+
+Phone calls run on both: a phone call reaches the SFU as an ordinary track, and in WebRTC
+mode the agent pulls it just as it does a browser caller. Cloudflare offers that track to a
+WebRTC peer as Opus, PCMU and PCMA; on every call below, G.711 at 8 kHz is what arrived.
+
+A robot made real calls over the phone network to a Cloudflare SIP address, 5 with each
+connection, back to back, with the same agent and the same LiveKit Inference models as above.
+The agent ran on a laptop in Toronto.
+
+| | WebSocket adapters | WebRTC |
+| --- | --- | --- |
+| Reply heard, p50 | 1.26 s | 1.12 s |
+| Reply heard, p95 | 2.27 s | 2.11 s |
+| Lines answered | 25 of 25 | 25 of 25 |
+| Dial to first greeting, median | 5.3 s | 4.8 s |
+| Call answered to first greeting, median | 1.88 s | 1.23 s |
+
+"Reply heard" includes the phone network both ways. The agent's own processing was about
+0.8 s at the median on both, so the difference is the media path, as with browser calls.
+
+### Which to use
+
+- **WebRTC** for browser and phone calls when you can: replies come about 0.15 to 0.2 s
+  sooner and the first greeting about 0.5 s sooner. It needs the `webrtc` extra and Python
+  3.12 or newer, and it uses about 37% more agent CPU.
+- **WebSocket adapters** for video, for the most calls per server, or on Python 3.10 and
+  3.11. They stay the default (`CF_TRANSPORT=ws`), since they need no extra install.
 
 ## Phone latency
 
-In earlier tests with OpenAI STT, LLM and TTS, callers heard the agent answer in about 3.1 s
-on Cloudflare and about 2 to 2.5 s on Daily (p50). Most of that is the models. Put the agent
+Most of a phone call's delay is the models: in earlier tests with OpenAI STT, LLM and TTS,
+callers heard the agent answer in about 3.1 s on Cloudflare and about 2 to 2.5 s on Daily
+(p50), against 1.1 to 1.3 s with the LiveKit Inference models above. Put the agent
 near the SFU's edge and the model APIs you use, and measure with [call stats](call-stats.md).
 
 Comparing the same agent on several transports is one of the

@@ -30,8 +30,9 @@ a process manager, with the environment variables from the [reference](environme
 ## Ports
 
 The server listens on `PORT` (default 8080); put TLS on 443 in front of it, with a proxy or
-a tunnel. Daily browser calls and Cloudflare in WebRTC mode need no open port: the agent
-connects out.
+a tunnel. Daily browser calls and Cloudflare browser calls in WebRTC mode need no open
+port: the agent connects out. Phone calls on Cloudflare need a public URL in both modes, for
+the webhook that announces each call.
 
 ## Size
 
