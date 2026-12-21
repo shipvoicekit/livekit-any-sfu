@@ -87,7 +87,9 @@ The load balancer sends everything else to any server whose `/readyz` answers 20
 server owns the call, and the rest of the call comes back to it:
 
 - **Browser calls.** `/api/call` answers with `box`, the server's `BOX_URL`. The page sends
-  the answer, stats and hang-up there. The playground does this; a page of your own should too.
+  the answer, stats and hang-up there. A server that has just filled up can still get a call
+  until the load balancer's next health check; it answers 503, and the page asks again. The
+  playground does both; a page of your own should too.
 - **Cloudflare WebSocket adapters** dial `BOX_URL`. In WebRTC mode the agent dials out and
   nothing comes back.
 - **Cloudflare phone calls.** A full or draining server answers the webhook with 503.
