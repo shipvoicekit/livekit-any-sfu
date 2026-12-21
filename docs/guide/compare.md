@@ -79,10 +79,10 @@ each connection. The robot says five lines per call and times each reply.
 - LiveKit's memory is higher because its agent server keeps idle job processes ready, each
   with the models loaded. The Cloudflare transport runs calls side by side in one process.
 
-Phone calls and video run only on the WebSocket adapters today. A phone call reaches the SFU
-as an ordinary track, so the agent could pull it over WebRTC just as it does a browser
-caller; the phone code still calls the adapters. The default stays `ws` until the WebRTC
-path has more real calls behind it and handles phone calls.
+Video runs only on the WebSocket adapters today. Phone calls run on both: a phone call
+reaches the SFU as an ordinary track, and in WebRTC mode the agent pulls it just as it does
+a browser caller. The default stays `ws` until the WebRTC path has more real calls behind
+it.
 
 ## Phone latency
 

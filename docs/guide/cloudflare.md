@@ -63,8 +63,11 @@ Nothing else in your agent changes.
 
 - **Browser calls:** WebRTC answered about 0.2 s sooner in our tests, needs no public URL
   and moves about 1/40th of the audio bandwidth.
-- **Phone calls, video, or the tightest CPU budget:** keep the WebSocket adapters. Phone
-  calls and video run only on them today, and they use the least CPU per call.
+- **Phone calls:** work on both. In WebRTC mode the agent pulls the caller's phone track
+  like a browser mic, but Cloudflare still announces each call with a webhook, so phone
+  calls need a public URL either way.
+- **Video, or the tightest CPU budget:** keep the WebSocket adapters. Video runs only on
+  them today, and they use the least CPU per call.
 
 [Architecture](architecture.md) shows both paths; [Compare](compare.md) has the numbers.
 

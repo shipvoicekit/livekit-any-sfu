@@ -49,7 +49,9 @@ calls out to.
 - Audio travels as Opus over UDP, about 1/40th of the PCM bandwidth.
 - Nothing has to reach your server, so there is no public URL and no tunnel.
 - It needs `pip install "livekit-any-sfu[webrtc]"` and Python 3.12 or newer. Phone calls
-  aren't built for it yet. See [Compare](compare.md) for the measurements.
+  work on it too: the agent pulls the caller's phone track and decodes it, and the webhook
+  that announces each call still needs a public URL. See [Compare](compare.md) for the
+  measurements.
 
 ## Daily
 

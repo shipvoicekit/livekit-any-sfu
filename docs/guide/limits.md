@@ -14,9 +14,10 @@ What doesn't work yet, so you find out here and not in a call.
 ## Cloudflare
 
 - **A public URL** for browser and phone calls in the default mode: Cloudflare dials your
-  server. WebRTC mode needs none.
-- **WebRTC mode is experimental.** It needs Python 3.12 or newer and doesn't take phone
-  calls or video yet.
+  server. WebRTC mode needs one only for phone calls, for the webhook that announces each
+  call.
+- **WebRTC mode is experimental.** It needs Python 3.12 or newer and doesn't take video
+  yet.
 - **The test page** at `/` is for trying it out. Your own app publishes the browser's mic
   through the same HTTP API; see [Cloudflare](cloudflare.md#your-own-server).
 
