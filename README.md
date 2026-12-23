@@ -1,3 +1,16 @@
+> [!IMPORTANT]
+> **livekit-any-sfu now lives in ShipVoice, as Any SFU.** New work happens in
+> [shipvoicekit/shipvoice](https://github.com/shipvoicekit/shipvoice), and the docs are at
+> [docs.shipvoice.dev](https://docs.shipvoice.dev/anysfu/daily/web-browser).
+>
+> ```sh
+> pip install "shipvoice[anysfu]"   # or shipvoice[cloudflare], shipvoice[daily]
+> ```
+>
+> ```python
+> from shipvoice.anysfu.transports import cloudflare  # or daily
+> ```
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/shipvoicekit/livekit-any-sfu/main/docs/assets/logo/lockup-dark.svg">
