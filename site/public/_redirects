@@ -1,9 +1,28 @@
-# Pages merged in the docs restructure.
-/docs/install/ /#install 301
-/docs/quickstart/ /docs/cloudflare/ 301
-/docs/transports/ /docs/compare/ 301
-/docs/media/ /docs/compare/ 301
-/docs/cloudflare-connection/ /docs/compare/#cloudflare-websocket-adapters-or-webrtc 301
-/docs/phone-calls/ /docs/architecture/#phone-calls 301
-/docs/deploying/ /docs/production/ 301
-/docs/troubleshooting/ /docs/limits/ 301
+# Moved to ShipVoice: every docs page goes to its new home on docs.shipvoice.dev.
+/docs/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
+/docs/introduction/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
+/docs/architecture/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+/docs/limits/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+/docs/compare/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+/docs/cloudflare/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser 301
+/docs/phone-cloudflare/ https://docs.shipvoice.dev/anysfu/cloudflare/telephony 301
+/docs/daily/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
+/docs/phone-daily/ https://docs.shipvoice.dev/anysfu/daily/telephony 301
+/docs/phone-controls/ https://docs.shipvoice.dev/anysfu/daily/telephony#how-it-works 301
+/docs/production/ https://docs.shipvoice.dev/anysfu/production 301
+/docs/call-stats/ https://docs.shipvoice.dev/anysfu/production#call-stats 301
+/docs/commands/ https://docs.shipvoice.dev/anysfu/production 301
+/docs/environment/ https://docs.shipvoice.dev/anysfu/production 301
+/docs/custom-transport/ https://docs.shipvoice.dev/anysfu/your-own-transport 301
+/docs/api/* https://docs.shipvoice.dev/anysfu/your-own-transport 301
+/docs/changelog/ https://github.com/shipvoicekit/livekit-any-sfu/blob/main/CHANGELOG.md 301
+# Pages merged in the earlier docs restructure.
+/docs/install/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
+/docs/quickstart/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser 301
+/docs/transports/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+/docs/media/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+/docs/cloudflare-connection/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+/docs/phone-calls/ https://docs.shipvoice.dev/anysfu/daily/telephony 301
+/docs/deploying/ https://docs.shipvoice.dev/anysfu/production 301
+/docs/troubleshooting/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
+# Left as they are: /, /builds/ and /ideas/ (Learn by Doing) are not moved.
