@@ -1,7 +1,7 @@
 [project]
 name = "livekit-any-sfu"
 dynamic = ["version"]
-description = "Run a LiveKit Agents voice agent on any SFU through pluggable transports. Cloudflare Realtime SFU is the first."
+description = "Moved to ShipVoice: pip install \"shipvoice[anysfu]\""
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -20,7 +20,7 @@ keywords = [
     "daily",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 7 - Inactive",
     "Intended Audience :: Developers",
     "Framework :: AsyncIO",
     "Operating System :: OS Independent",
