@@ -1,4 +1,5 @@
 # Moved to ShipVoice: every docs page goes to its new home on docs.shipvoice.dev.
+/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser 301
 /docs/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
 /docs/introduction/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
 /docs/architecture/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
@@ -25,4 +26,14 @@
 /docs/phone-calls/ https://docs.shipvoice.dev/anysfu/daily/telephony 301
 /docs/deploying/ https://docs.shipvoice.dev/anysfu/production 301
 /docs/troubleshooting/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
-# Left as they are: /, /builds/ and /ideas/ (Learn by Doing) are not moved.
+
+# Ideas and Builds moved to docs.shipvoice.dev.
+/ideas/ https://docs.shipvoice.dev/ideas 301
+/ideas/phone-receptionist/ https://docs.shipvoice.dev/ideas#phone-receptionist 301
+/ideas/call-me-back/ https://docs.shipvoice.dev/ideas#call-me-back 301
+/ideas/sales-call-agent/ https://docs.shipvoice.dev/ideas#sales-call-agent 301
+/ideas/three-transports/ https://docs.shipvoice.dev/ideas#three-transports 301
+/ideas/new-transport/ https://docs.shipvoice.dev/ideas#new-transport 301
+/ideas/live-captions/ https://docs.shipvoice.dev/ideas 301
+/ideas/see-my-screen/ https://docs.shipvoice.dev/ideas 301
+/builds/ https://docs.shipvoice.dev/builds 301
