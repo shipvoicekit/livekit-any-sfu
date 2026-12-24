@@ -1,4 +1,5 @@
 # Moved to ShipVoice: every docs page goes to its new home on docs.shipvoice.dev.
+/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser 301
 /docs/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
 /docs/introduction/ https://docs.shipvoice.dev/anysfu/daily/web-browser 301
 /docs/architecture/ https://docs.shipvoice.dev/anysfu/cloudflare/web-browser#how-it-works 301
