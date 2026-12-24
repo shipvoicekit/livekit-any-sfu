@@ -1,4 +1,3 @@
-> [!IMPORTANT]
 > **livekit-any-sfu now lives in ShipVoice, as Any SFU.** New work happens in
 > [shipvoicekit/shipvoice](https://github.com/shipvoicekit/shipvoice), and the docs are at
 > [docs.shipvoice.dev](https://docs.shipvoice.dev/anysfu/daily/web-browser).

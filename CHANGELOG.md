@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (2026-12-24)
+
+- livekit-any-sfu now lives in ShipVoice, as Any SFU: `pip install "shipvoice[anysfu]"`. This release only adds that notice.
+
 ## 0.5.0 (2026-12-21)
 
 - Docs: a recipe for many servers behind Caddy (`examples/many-servers`), and in the
